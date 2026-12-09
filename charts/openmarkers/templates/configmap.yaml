@@ -1,11 +1,14 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "openmarkers.fullname" . }}
-  labels:
-    {{- include "openmarkers.labels" . | nindent 4 }}
+  AUTH_MODE: "hosted"
+  HOST: "0.0.0.0"
+  name: { { include "openmarkers.fullname" . } }
+  labels: { { - include "openmarkers.labels" . | nindent 4 } }
 data:
-  PORT: {{ .Values.service.targetPort | quote }}
-  AUTH_ISSUER: {{ .Values.config.authIssuer | quote }}
-  AUTH_CLIENT_ID: {{ .Values.config.authClientId | quote }}
-  AUTH_MCP_RESOURCE: {{ .Values.config.authMcpResource | quote }}
+  AUTH_MODE: "hosted"
+  HOST: "0.0.0.0"
+  PORT: { { .Values.service.targetPort | quote } }
+  AUTH_ISSUER: { { .Values.config.authIssuer | quote } }
+  AUTH_CLIENT_ID: { { .Values.config.authClientId | quote } }
+  AUTH_MCP_RESOURCE: { { .Values.config.authMcpResource | quote } }

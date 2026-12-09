@@ -18,7 +18,7 @@ import { api } from "../lib/api.ts";
 import type { Category, I18n, SnapshotItem } from "../types.ts";
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -26,7 +26,7 @@ function formatDate(dateStr: string): string {
 }
 
 function formatShort(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "2-digit",

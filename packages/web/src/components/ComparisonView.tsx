@@ -32,12 +32,12 @@ import {
   TableCell,
 } from "@/components/ui/table";
 
-import { api } from "../lib/api.ts";
 import { track, Event } from "../lib/analytics.ts";
+import { api } from "../lib/api.ts";
 import type { Category, I18n, ComparisonRow } from "../types.ts";
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -163,7 +163,14 @@ export default function ComparisonView({
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
             <div className="grid grid-cols-[auto_1fr] items-center gap-2">
               <Label className="shrink-0">{t("from")}</Label>
-              <Select value={activeDate1} onValueChange={(v) => { setDate1(v); track(Event.ComparisonViewed); }}>
+              <Select
+                value={activeDate1}
+                onValueChange={(v) => {
+                  if (v === null) return;
+                  setDate1(v);
+                  track(Event.ComparisonViewed);
+                }}
+              >
                 <SelectTrigger className="!w-full sm:!w-fit">
                   <SelectValue placeholder={t("from")} />
                 </SelectTrigger>
@@ -178,7 +185,14 @@ export default function ComparisonView({
             </div>
             <div className="grid grid-cols-[auto_1fr] items-center gap-2">
               <Label className="shrink-0">{t("to")}</Label>
-              <Select value={activeDate2} onValueChange={(v) => { setDate2(v); track(Event.ComparisonViewed); }}>
+              <Select
+                value={activeDate2}
+                onValueChange={(v) => {
+                  if (v === null) return;
+                  setDate2(v);
+                  track(Event.ComparisonViewed);
+                }}
+              >
                 <SelectTrigger className="!w-full sm:!w-fit">
                   <SelectValue placeholder={t("to")} />
                 </SelectTrigger>

@@ -1,4 +1,15 @@
 {
+  "B-Mg": {
+    "name": {
+      "en": "RBC Magnesium",
+      "cs": "Hořčík v erytrocytech",
+      "ru": "Магний в эритроцитах",
+      "is": "Magnesíum í rauðum blóðkornum"
+    },
+    "description": {
+      "en": "Magnesium measured in red blood cells; distinct from serum magnesium. Use the reporting laboratory's reference interval."
+    }
+  },
   "S-ALB": {
     "name": {
       "en": "Albumin",
@@ -137,6 +148,17 @@
       "cs": "Celkové množství cholesterolu v krvi včetně LDL, HDL a VLDL. Zvýšené hodnoty zvyšují riziko kardiovaskulárních onemocnění.",
       "ru": "Общее количество холестерина в крови, включая ЛПНП, ЛПВП и ЛПОНП. Повышенные значения увеличивают риск сердечно-сосудистых заболеваний.",
       "is": "Heildarmagn kólesteróls í blóði þar á meðal LDL, HDL og VLDL. Hækkuð gildi auka hættu á hjarta- og æðasjúkdómum."
+    }
+  },
+  "S-CK": {
+    "name": {
+      "en": "Creatine Kinase",
+      "cs": "Kreatinkináza",
+      "ru": "Креатинкиназа",
+      "is": "Kreatínkínasi"
+    },
+    "description": {
+      "en": "Creatine kinase activity. Interpret using the reporting laboratory's reference interval."
     }
   },
   "S-CKDEPI": {

@@ -1,0 +1,15 @@
+{
+  "id": "B-Mg",
+  "category": "basic_biochemistry",
+  "type": "quantitative",
+  "unit": "mg/dL",
+  "name": {
+    "en": "RBC Magnesium",
+    "cs": "Hořčík v erytrocytech",
+    "ru": "Магний в эритроцитах",
+    "is": "Magnesíum í rauðum blóðkornum"
+  },
+  "description": {
+    "en": "Magnesium measured in red blood cells; distinct from serum magnesium. Use the reporting laboratory's reference interval."
+  }
+}

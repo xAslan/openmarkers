@@ -6,3 +6,16 @@ dist/
 .env
 .env.local
 .turbo
+
+# Private health records and local review artifacts
+review-artifacts/
+HealthData/
+history.json
+*.pdf
+*.zip
+*.dump
+*.sql.gz
+*.age
+.env.*
+!.env.example
+!**/.env.example

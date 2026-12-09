@@ -19,9 +19,19 @@ const SCRIPT: Line[] = [
   { type: "tool", content: "get_trends(profile_id: 1)", delay: 500 },
   { type: "pause", delay: 200 },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Your Jan 27 labs look solid overall. Cholesterol is still high at 5.61 mmol/l but down 16.6% from August — that's real progress. HDL and glucose are both in range.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Your Jan 27 labs look solid overall. Cholesterol is still high at 5.61 mmol/l but down 16.6% from August — that's real progress. HDL and glucose are both in range.",
+    delay: 14,
+  },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "One thing to watch: Vitamin D dropped to 68.5 nmol/l, below the 75–125 range. Might be worth supplementing through winter.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "One thing to watch: Vitamin D dropped to 68.5 nmol/l, below the 75–125 range. Might be worth supplementing through winter.",
+    delay: 14,
+  },
   { type: "pause", delay: 1000 },
 
   // --- Conversation 2: Biological age ---
@@ -30,20 +40,44 @@ const SCRIPT: Line[] = [
   { type: "tool", content: "get_biological_age(profile_id: 1)", delay: 600 },
   { type: "pause", delay: 200 },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Based on 9 biomarkers, your PhenoAge is 34.2 — about 3.8 years younger than your chronological age of 38. That's a great result.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Based on 9 biomarkers, your PhenoAge is 34.2 — about 3.8 years younger than your chronological age of 38. That's a great result.",
+    delay: 14,
+  },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Your albumin and CRP are pulling the number down (good), while WBC is pushing it slightly up.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Your albumin and CRP are pulling the number down (good), while WBC is pushing it slightly up.",
+    delay: 14,
+  },
   { type: "pause", delay: 1000 },
 
   // --- Conversation 3: Compare dates ---
   { type: "user", content: "compare jan vs aug results", delay: 30 },
   { type: "pause", delay: 300 },
-  { type: "tool", content: "compare_dates(date1: 2026-01-27, date2: 2025-08-20)", delay: 600 },
+  {
+    type: "tool",
+    content: "compare_dates(date1: 2026-01-27, date2: 2025-08-20)",
+    delay: 600,
+  },
   { type: "pause", delay: 200 },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Big improvements since August. Cholesterol dropped 16.6%, LDL down 20.7%, and ApoB fell 15.2% — your lipid strategy is clearly working.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Big improvements since August. Cholesterol dropped 16.6%, LDL down 20.7%, and ApoB fell 15.2% — your lipid strategy is clearly working.",
+    delay: 14,
+  },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "The only concern is Vitamin D falling from 153 to 68.5, a 55% drop. Seasonal, but worth addressing.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "The only concern is Vitamin D falling from 153 to 68.5, a 55% drop. Seasonal, but worth addressing.",
+    delay: 14,
+  },
   { type: "pause", delay: 1000 },
 
   // --- Conversation 4: Correlations ---
@@ -52,20 +86,48 @@ const SCRIPT: Line[] = [
   { type: "tool", content: "get_correlations(profile_id: 1)", delay: 500 },
   { type: "pause", delay: 200 },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Your lipid panel (cholesterol, HDL, LDL, triglycerides, ApoB) is the most interconnected — changes in one usually affect the others.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Your lipid panel (cholesterol, HDL, LDL, triglycerides, ApoB) is the most interconnected — changes in one usually affect the others.",
+    delay: 14,
+  },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Liver enzymes and thyroid markers also move together. Given your lipid trends, I'd prioritize retesting that panel in 3 months.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Liver enzymes and thyroid markers also move together. Given your lipid trends, I'd prioritize retesting that panel in 3 months.",
+    delay: 14,
+  },
   { type: "pause", delay: 1000 },
 
   // --- Conversation 5: Days since last test ---
-  { type: "user", content: "when was my last test for each category?", delay: 30 },
+  {
+    type: "user",
+    content: "when was my last test for each category?",
+    delay: 30,
+  },
   { type: "pause", delay: 300 },
-  { type: "tool", content: "get_days_since_last_test(profile_id: 1)", delay: 500 },
+  {
+    type: "tool",
+    content: "get_days_since_last_test(profile_id: 1)",
+    delay: 500,
+  },
   { type: "pause", delay: 200 },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Most panels are recent — biochemistry, hematology, and endocrinology were all done 59 days ago on Jan 27.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Most panels are recent — biochemistry, hematology, and endocrinology were all done 59 days ago on Jan 27.",
+    delay: 14,
+  },
   { type: "gap", delay: 0 },
-  { type: "assistant", content: "Your iron panel is overdue though, last tested 219 days ago in August. I'd recommend scheduling that soon.", delay: 14 },
+  {
+    type: "assistant",
+    content:
+      "Your iron panel is overdue though, last tested 219 days ago in August. I'd recommend scheduling that soon.",
+    delay: 14,
+  },
   { type: "pause", delay: 2500 },
 
   // --- Clear and loop ---
@@ -99,12 +161,12 @@ function ToolLine({ text, onDone }: { text: string; onDone: () => void }) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className={`text-[10px] leading-none shrink-0 w-2.5 text-center ${done ? "text-zinc-600" : "text-zinc-500"}`}>
+      <span
+        className={`text-[10px] leading-none shrink-0 w-2.5 text-center ${done ? "text-zinc-600" : "text-zinc-500"}`}
+      >
         {done ? "●" : SPINNER_FRAMES[frame]}
       </span>
-      <span className={done ? "text-zinc-600" : "text-zinc-400"}>
-        {text}
-      </span>
+      <span className={done ? "text-zinc-600" : "text-zinc-400"}>{text}</span>
     </div>
   );
 }
@@ -150,7 +212,7 @@ export default function HeroTerminal() {
   >({});
   const containerRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
-  const advanceLineRef = useRef<(idx: number) => void>();
+  const advanceLineRef = useRef<((idx: number) => void) | undefined>(undefined);
 
   const start = useCallback(() => {
     setVisibleLines(1);
@@ -235,7 +297,9 @@ export default function HeroTerminal() {
               return (
                 <div key={i} className="py-0.5">
                   <span className="inline-flex items-center gap-1.5 bg-zinc-800 rounded px-2 py-0.5">
-                    <span className="text-zinc-500 text-[11px] leading-none">❯</span>
+                    <span className="text-zinc-500 text-[11px] leading-none">
+                      ❯
+                    </span>
                     {lineStates[i] === "active" ? (
                       <TypedText
                         text={line.content!}
@@ -266,7 +330,9 @@ export default function HeroTerminal() {
             if (line.type === "assistant") {
               return (
                 <div key={i} className="flex items-center gap-2 py-0.5">
-                  <span className="text-zinc-500 text-[10px] leading-none shrink-0 w-2.5 text-center">●</span>
+                  <span className="text-zinc-500 text-[10px] leading-none shrink-0 w-2.5 text-center">
+                    ●
+                  </span>
                   {lineStates[i] === "active" ? (
                     <TypedText
                       text={line.content!}

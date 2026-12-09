@@ -1,0 +1,15 @@
+{
+  "id": "S-CK",
+  "category": "basic_biochemistry",
+  "type": "quantitative",
+  "unit": "U/L",
+  "name": {
+    "en": "Creatine Kinase",
+    "cs": "Kreatinkináza",
+    "ru": "Креатинкиназа",
+    "is": "Kreatínkínasi"
+  },
+  "description": {
+    "en": "Creatine kinase activity. Interpret using the reporting laboratory's reference interval."
+  }
+}

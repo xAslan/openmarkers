@@ -26,3 +26,11 @@ coverage
 AGENTS.md
 CLAUDE.md
 *.md
+
+review-artifacts
+HealthData
+history.json
+*.pdf
+*.zip
+*.dump
+*.age

@@ -8,6 +8,13 @@ interface Formula {
 }
 
 const FORMULAS: Formula[] = [
+  { from: "x10E3/µL", to: "×10⁹/l", needsMW: false, convert: (v) => v },
+  { from: "mIU/L", to: "µIU/ml", needsMW: false, convert: (v) => v },
+  { from: "mU/L", to: "µIU/ml", needsMW: false, convert: (v) => v },
+  { from: "cells/µL", to: "×10⁹/l", needsMW: false, convert: (v) => v / 1000 },
+  { from: "thousands/uL", to: "×10⁹/l", needsMW: false, convert: (v) => v },
+  { from: "x10E6/µL", to: "×10¹²/l", needsMW: false, convert: (v) => v },
+  { from: "µIU/L", to: "µIU/ml", needsMW: false, convert: (v) => v / 1000 },
   {
     from: "mg/dL",
     to: "mmol/l",
@@ -95,7 +102,9 @@ const FORMULAS: Formula[] = [
 ];
 
 function round(value: number): number {
-  return Math.round(value * 100) / 100;
+  // Preserve small concentrations/counts; decimal-place rounding can alter them by 40%.
+  // Presentation can round further, but converted measurements retain eight significant digits.
+  return Number(value.toPrecision(8));
 }
 
 function normalizeUnit(unit: string): string {
@@ -104,7 +113,7 @@ function normalizeUnit(unit: string): string {
     .toLowerCase()
     .replace(/\s+/g, "")
     .replace(/μ/g, "µ")
-    .replace(/u(?=mol|kat|iu|g)/g, "µ");
+    .replace(/u(?=mol|kat|iu|g|l$)/g, "µ");
 }
 
 const forwardMap = new Map<string, Formula>();
@@ -206,4 +215,26 @@ export function canConvert(
   if (reverse) return !reverse.needsMW || hasMolecularWeight;
 
   return false;
+}
+
+/** Convert a threshold for display without treating it as an exact numeric observation. */
+export function convertThreshold(
+  value: string,
+  fromUnit: string,
+  toUnit: string,
+  molecularWeight?: number | null,
+): string | null {
+  const match = value
+    .trim()
+    .match(
+      /^(<=|>=|<|>|≤|≥)\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/,
+    );
+  if (!match) return null;
+  const converted = convert(
+    Number(match[2]),
+    fromUnit,
+    toUnit,
+    molecularWeight,
+  );
+  return converted == null ? null : `${match[1]}${converted}`;
 }

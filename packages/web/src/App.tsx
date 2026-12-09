@@ -6,6 +6,7 @@ import AuthPage from "./components/AuthPage.tsx";
 import DashboardPage from "./components/DashboardPage.tsx";
 import DemoPage from "./components/DemoPage.tsx";
 import Loading from "./components/Loading.tsx";
+import LocalAuthPage from "./components/LocalAuthPage";
 import PrivacyPolicy from "./components/PrivacyPolicy.tsx";
 import PublicProfile from "./components/PublicProfile.tsx";
 import PublicProfilesList from "./components/PublicProfilesList.tsx";
@@ -13,7 +14,7 @@ import TermsOfService from "./components/TermsOfService.tsx";
 import { makeI18n } from "./i18n.ts";
 import { track, Event } from "./lib/analytics.ts";
 import { setTokenProvider, setOnUnauthorized } from "./lib/api.ts";
-import { authClient, getAuthToken } from "./lib/auth-client.ts";
+import { authClient, getAuthToken, usesLocalAuth } from "./lib/auth-client.ts";
 import { isLang } from "./lib/utils.ts";
 import type { Route } from "./types.ts";
 
@@ -52,6 +53,12 @@ setTokenProvider(async () => {
 
 export default function App() {
   const queryClient = useQueryClient();
+  const [localMode, setLocalMode] = useState<boolean | null>(null);
+  useEffect(() => {
+    usesLocalAuth()
+      .then(setLocalMode)
+      .catch(() => setLocalMode(true));
+  }, []);
   const [theme, setTheme] = useState(getInitialTheme);
   const [lang, setLang] = useState<Lang>(() => {
     const saved = localStorage.getItem("lang");
@@ -136,6 +143,24 @@ export default function App() {
     localStorage.removeItem("wasAuthenticated");
     queryClient.clear();
   }, [queryClient]);
+
+  if (localMode === null)
+    return <Loading visible={true} text={i18n.t("loading")} />;
+  if (localMode && (route.view === "home" || isAuthenticated !== true)) {
+    return (
+      <LocalAuthPage
+        isAuthenticated={isAuthenticated === true}
+        onAuthenticated={() => {
+          authClient.getSession().then((result) => {
+            setIsAuthenticated(!!result.data?.session);
+            setAuthEmail(result.data?.user?.email ?? null);
+            navigateTo("/dashboard");
+          });
+        }}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
 
   // Static pages
   if (route.view === "privacy")

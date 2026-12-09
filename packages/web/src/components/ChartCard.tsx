@@ -28,11 +28,12 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
+import { chartReference, referenceForResult } from "../lib/chart-reference";
 import type { Biomarker, I18n, TrendResult } from "../types.ts";
 import ResultEditor from "./ResultEditor.tsx";
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -40,6 +41,13 @@ function formatDate(dateStr: string): string {
 }
 
 interface ChartDataPoint {
+  sourceRecord?: {
+    referenceRange?: string;
+    laboratory?: string;
+    method?: string;
+  };
+  reportedValue?: string;
+  reportedUnit?: string;
   date: string;
   value: number;
   refMin?: number | null;
@@ -58,18 +66,9 @@ function CustomTooltip({ active, payload, biomarker, t }: CustomTooltipProps) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   const { date, value } = point;
-  const effectiveRefMin = point.refMin ?? biomarker.refMin;
-  const effectiveRefMax = point.refMax ?? biomarker.refMax;
+  const reference = referenceForResult(biomarker, point);
   const out = point.outOfRange ?? false;
-  const formatted =
-    typeof value === "number"
-      ? Number.isInteger(value)
-        ? value
-        : value.toFixed(2).replace(/\.?0+$/, "")
-      : value;
-  const refParts: string[] = [];
-  if (effectiveRefMin != null) refParts.push(`Min: ${effectiveRefMin}`);
-  if (effectiveRefMax != null) refParts.push(`Max: ${effectiveRefMax}`);
+  const formatted = String(value);
 
   return (
     <div className="bg-popover text-popover-foreground text-xs rounded-lg px-3 py-2 shadow-lg border border-border">
@@ -77,18 +76,25 @@ function CustomTooltip({ active, payload, biomarker, t }: CustomTooltipProps) {
       <p className="mt-1">
         {formatted}
         {biomarker.unit ? ` ${biomarker.unit}` : ""}
-        <span
-          className={
-            out ? " text-destructive" : " text-green-600 dark:text-green-400"
-          }
-        >
-          {" "}
-          ({out ? t("outOfRange") : t("normal")})
-        </span>
+        {(reference.min != null || reference.max != null) && (
+          <span
+            className={
+              out ? " text-destructive" : " text-green-600 dark:text-green-400"
+            }
+          >
+            {" "}
+            ({out ? t("outOfRange") : t("normal")})
+          </span>
+        )}
       </p>
-      {refParts.length > 0 && (
+      {point.reportedValue != null && (
+        <p className="mt-1 text-muted-foreground">
+          Reported: {point.reportedValue} {point.reportedUnit}
+        </p>
+      )}
+      {reference.text && (
         <p className="mt-0.5 text-muted-foreground">
-          {t("ref")}: {refParts.join(" \u2013 ")}
+          {reference.label}: {reference.text} {reference.unit}
         </p>
       )}
     </div>
@@ -178,7 +184,7 @@ const ACTIVE_DOT = { r: 7, strokeWidth: 2 };
 const AXIS_COMMON = { axisLine: false, tickLine: false } as const;
 
 function formatXTick(d: string) {
-  return new Date(d).toLocaleDateString("en-GB", {
+  return new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", {
     month: "short",
     year: "2-digit",
   });
@@ -205,10 +211,11 @@ export default memo(function ChartCard({
 }: ChartCardProps) {
   const [editing, setEditing] = useState(false);
   const { t, tBio } = i18n;
-  const descRef = useRef<HTMLParagraphElement>(null);
+  const descRef = useRef<HTMLElement>(null);
   const [clamped, setClamped] = useState(false);
 
-  const { out, trend, latestStr, refStr, data, minVal, maxVal, padding } =
+  const reference = useMemo(() => chartReference(biomarker), [biomarker]);
+  const { out, trend, latestStr, data, minVal, maxVal, padding } =
     useMemo(() => {
       const _latest = biomarker.results[biomarker.results.length - 1];
       const _out = biomarker.latestOutOfRange ?? false;
@@ -216,23 +223,24 @@ export default memo(function ChartCard({
       const _latestStr = _latest
         ? `${typeof _latest.value === "number" ? _latest.value : _latest.value} ${biomarker.unit || ""}`
         : "\u2014";
-      const _refParts: (number | null | undefined)[] = [];
-      if (biomarker.refMin != null) _refParts.push(biomarker.refMin);
-      if (biomarker.refMax != null) _refParts.push(biomarker.refMax);
-      const _refStr = _refParts.join(" \u2013 ");
       const results = biomarker.results.filter(
         (r): r is typeof r & { value: number } => typeof r.value === "number",
       );
       const _data: ChartDataPoint[] = results.map((r) => ({
         date: r.date,
         value: r.value,
+        reportedValue: r.reportedValue,
+        reportedUnit: r.reportedUnit,
+        sourceRecord: r.sourceRecord,
         refMin: r.refMin,
         refMax: r.refMax,
         outOfRange: r.outOfRange,
       }));
       const allValues = _data.map((d) => d.value);
-      if (biomarker.refMin != null) allValues.push(biomarker.refMin);
-      if (biomarker.refMax != null) allValues.push(biomarker.refMax);
+      if (reference.shade && reference.min != null)
+        allValues.push(reference.min);
+      if (reference.shade && reference.max != null)
+        allValues.push(reference.max);
       const _minVal = Math.min(...allValues);
       const _maxVal = Math.max(...allValues);
       const _padding = (_maxVal - _minVal) * 0.2 || _maxVal * 0.1 || 1;
@@ -241,13 +249,12 @@ export default memo(function ChartCard({
         out: _out,
         trend: _trend,
         latestStr: _latestStr,
-        refStr: _refStr,
         data: _data,
         minVal: _minVal,
         maxVal: _maxVal,
         padding: _padding,
       };
-    }, [biomarker]);
+    }, [biomarker, reference]);
 
   useEffect(() => {
     if (descRef.current) {
@@ -314,8 +321,19 @@ export default memo(function ChartCard({
             <p className="text-xs text-muted-foreground mt-0.5">
               {biomarker.id}
               {biomarker.unit ? ` \u00b7 ${biomarker.unit}` : ""}
-              {refStr ? ` \u00b7 ${t("ref")}: ${refStr}` : ""}
             </p>
+            {reference.text && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Latest {reference.label.toLowerCase()}: {reference.text}{" "}
+                {reference.unit}
+              </p>
+            )}
+            {!reference.shade && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Laboratory ranges vary by collection; see each result. No shared
+                range band is shown.
+              </p>
+            )}
             <TrendBadge trend={trend} t={t} />
           </div>
         </div>
@@ -325,7 +343,9 @@ export default memo(function ChartCard({
           <UiTooltip>
             <TooltipTrigger
               render={<p />}
-              ref={descRef}
+              ref={(node) => {
+                descRef.current = node;
+              }}
               className="text-xs text-muted-foreground line-clamp-2 cursor-default"
             >
               {descriptionText}
@@ -336,7 +356,9 @@ export default memo(function ChartCard({
           </UiTooltip>
         ) : (
           <p
-            ref={descRef}
+            ref={(node) => {
+              descRef.current = node;
+            }}
             className="text-xs text-muted-foreground line-clamp-2"
           >
             {descriptionText}
@@ -348,6 +370,27 @@ export default memo(function ChartCard({
           <Info className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
           <p className="text-xs text-muted-foreground">{biomarker.note}</p>
         </div>
+      )}
+      {reference.imported && (
+        <div className="mb-3 rounded-md border border-amber-300/50 bg-amber-50/50 p-2 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-300">
+          <p className="font-medium">Source extraction unverified</p>
+          <p>
+            Check imported measurements, units and laboratory ranges against the
+            original reports before using them for care decisions.
+          </p>
+          {reference.tshUnitWarning && (
+            <p className="mt-1 font-medium">
+              TSH is reported in µIU/L, which differs by a factor of 1,000 from
+              µIU/mL. The reported unit has been preserved; verify it against
+              the original report.
+            </p>
+          )}
+        </div>
+      )}
+      {reference.shade && (reference.min != null || reference.max != null) && (
+        <p className="mb-1 text-[11px] text-muted-foreground">
+          Shaded/dashed range: {reference.label.toLowerCase()}.
+        </p>
       )}
       <div className="h-48">
         {data.length > 0 ? (
@@ -370,43 +413,49 @@ export default memo(function ChartCard({
               <Tooltip
                 content={<CustomTooltip biomarker={biomarker} t={t} />}
               />
-              {biomarker.refMin != null && biomarker.refMax != null && (
-                <ReferenceArea
-                  y1={biomarker.refMin}
-                  y2={biomarker.refMax}
-                  fill="rgba(34, 197, 94, 0.08)"
-                  stroke="rgba(34, 197, 94, 0.3)"
-                  strokeWidth={1}
-                />
-              )}
-              {biomarker.refMax != null && biomarker.refMin == null && (
-                <ReferenceLine
-                  y={biomarker.refMax}
-                  stroke="rgba(34, 197, 94, 0.5)"
-                  strokeDasharray="6 4"
-                  strokeWidth={2}
-                  label={{
-                    value: `Max: ${biomarker.refMax}`,
-                    position: "right",
-                    fontSize: 10,
-                    fill: "rgba(34, 197, 94, 0.8)",
-                  }}
-                />
-              )}
-              {biomarker.refMin != null && biomarker.refMax == null && (
-                <ReferenceLine
-                  y={biomarker.refMin}
-                  stroke="rgba(34, 197, 94, 0.5)"
-                  strokeDasharray="6 4"
-                  strokeWidth={2}
-                  label={{
-                    value: `Min: ${biomarker.refMin}`,
-                    position: "right",
-                    fontSize: 10,
-                    fill: "rgba(34, 197, 94, 0.8)",
-                  }}
-                />
-              )}
+              {reference.shade &&
+                reference.min != null &&
+                reference.max != null && (
+                  <ReferenceArea
+                    y1={reference.min}
+                    y2={reference.max}
+                    fill="rgba(34, 197, 94, 0.08)"
+                    stroke="rgba(34, 197, 94, 0.3)"
+                    strokeWidth={1}
+                  />
+                )}
+              {reference.shade &&
+                reference.max != null &&
+                reference.min == null && (
+                  <ReferenceLine
+                    y={reference.max}
+                    stroke="rgba(34, 197, 94, 0.5)"
+                    strokeDasharray="6 4"
+                    strokeWidth={2}
+                    label={{
+                      value: `Max: ${reference.max}`,
+                      position: "right",
+                      fontSize: 10,
+                      fill: "rgba(34, 197, 94, 0.8)",
+                    }}
+                  />
+                )}
+              {reference.shade &&
+                reference.min != null &&
+                reference.max == null && (
+                  <ReferenceLine
+                    y={reference.min}
+                    stroke="rgba(34, 197, 94, 0.5)"
+                    strokeDasharray="6 4"
+                    strokeWidth={2}
+                    label={{
+                      value: `Min: ${reference.min}`,
+                      position: "right",
+                      fontSize: 10,
+                      fill: "rgba(34, 197, 94, 0.8)",
+                    }}
+                  />
+                )}
               <Line
                 type="monotone"
                 dataKey="value"
@@ -423,6 +472,46 @@ export default memo(function ChartCard({
           </div>
         )}
       </div>
+      {biomarker.results.some((r) => r.reportedValue != null) && (
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-muted-foreground">
+            Original laboratory results
+          </summary>
+          <p className="my-2 text-muted-foreground">
+            Reported values and units are preserved below. Imported data
+            requires verification against original reports.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Reported value</th>
+                  <th>Laboratory range</th>
+                  <th>Laboratory / method</th>
+                </tr>
+              </thead>
+              <tbody>
+                {biomarker.results.map((r, i) => (
+                  <tr className="border-t" key={r.id ?? i}>
+                    <td className="py-1">{r.date}</td>
+                    <td>
+                      {r.reportedValue ?? r.value}{" "}
+                      {r.reportedUnit ?? biomarker.unit}
+                    </td>
+                    <td>{r.sourceRecord?.referenceRange || "Not provided"}</td>
+                    <td>
+                      {[r.sourceRecord?.laboratory, r.sourceRecord?.method]
+                        .filter(Boolean)
+                        .join(" / ") || "Not provided"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {profileId != null && onMutate && (
         <div className="mt-2 text-right">
           <Button

@@ -1,5 +1,7 @@
 FROM oven/bun:1.3.10-alpine AS base
 WORKDIR /app
+ENV TURBO_TELEMETRY_DISABLED=1
+ENV DO_NOT_TRACK=1
 
 # Install dependencies
 FROM base AS deps
@@ -25,4 +27,4 @@ COPY --from=build /app /app
 ENV NODE_ENV=production
 USER appuser
 EXPOSE 3000
-CMD ["bun", "packages/web/src/server.ts"]
+CMD ["sh", "scripts/self-hosting/start.sh"]

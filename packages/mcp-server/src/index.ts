@@ -40,25 +40,28 @@ export function mcpError(message: string): CallToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-export function createMcpServer(authUserId: string): McpServer {
+export function createMcpServer(
+  authUserId: string,
+  readOnly = true,
+): McpServer {
   const server = new McpServer({ name: "openmarkers", version: "1.0.0" });
 
   registerListProfiles(server, authUserId);
   registerGetProfile(server, authUserId);
-  registerCreateProfile(server, authUserId);
-  registerUpdateProfile(server, authUserId);
-  registerDeleteProfile(server, authUserId);
+  if (!readOnly) registerCreateProfile(server, authUserId);
+  if (!readOnly) registerUpdateProfile(server, authUserId);
+  if (!readOnly) registerDeleteProfile(server, authUserId);
   registerListCategories(server);
   registerListBiomarkers(server);
   registerGetBiomarker(server);
-  registerCreateBiomarker(server);
-  registerUpdateBiomarker(server);
-  registerAddResult(server, authUserId);
-  registerUpdateResult(server, authUserId);
-  registerDeleteResult(server, authUserId);
+  if (!readOnly) registerCreateBiomarker(server);
+  if (!readOnly) registerUpdateBiomarker(server);
+  if (!readOnly) registerAddResult(server, authUserId);
+  if (!readOnly) registerUpdateResult(server, authUserId);
+  if (!readOnly) registerDeleteResult(server, authUserId);
   registerGetProfileResults(server, authUserId);
 
-  registerImportProfileData(server, authUserId);
+  if (!readOnly) registerImportProfileData(server, authUserId);
   registerExportProfileData(server, authUserId);
   registerGetSchema(server);
 
@@ -74,15 +77,14 @@ export function createMcpServer(authUserId: string): McpServer {
   return server;
 }
 
-export function createMcpHandler(): (
-  req: Request,
-  authUserId: string,
-) => Promise<Response> {
+export function createMcpHandler(
+  readOnly = true,
+): (req: Request, authUserId: string) => Promise<Response> {
   return async (req: Request, authUserId: string) => {
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
-    const server = createMcpServer(authUserId);
+    const server = createMcpServer(authUserId, readOnly);
     await server.connect(transport);
     return transport.handleRequest(req);
   };

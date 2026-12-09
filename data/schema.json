@@ -195,6 +195,7 @@
           "description": "Biomarker identifier. Must be one of the allowed enum values. Each biomarker belongs to a specific category — see x-category-mapping for which IDs belong to which category, and x-biomarker-metadata for the human-readable name, clinical description, expected unit, and reference ranges for each biomarker.",
           "x-category-mapping": {
             "basic_biochemistry": [
+              "B-Mg",
               "S-ALB",
               "S-ALP",
               "S-ALT",
@@ -205,6 +206,7 @@
               "S-BIL",
               "S-CB",
               "S-CHOL",
+              "S-CK",
               "S-CKDEPI",
               "S-CREA",
               "S-Ca",
@@ -340,6 +342,11 @@
             "urine_sediment": ["U-EPPL", "U-ERY", "U-LEUKU", "U-UBAKT"]
           },
           "x-biomarker-metadata": {
+            "B-Mg": {
+              "name": "RBC Magnesium",
+              "description": "Magnesium measured in red blood cells; distinct from serum magnesium. Use the reporting laboratory's reference interval.",
+              "unit": "mg/dL"
+            },
             "S-ALB": {
               "name": "Albumin",
               "description": "Most abundant blood protein, made by the liver. Maintains fluid balance and transports hormones/drugs. Low values indicate liver disease, malnutrition, or kidney loss.",
@@ -438,6 +445,11 @@
               "refMaxM": 5,
               "refMinF": 2.9,
               "refMaxF": 5
+            },
+            "S-CK": {
+              "name": "Creatine Kinase",
+              "description": "Creatine kinase activity. Interpret using the reporting laboratory's reference interval.",
+              "unit": "U/L"
             },
             "S-CKDEPI": {
               "name": "eGFR (CKD-EPI)",
@@ -1532,6 +1544,7 @@
           "oneOf": [
             {
               "enum": [
+                "B-Mg",
                 "S-ALB",
                 "S-ALP",
                 "S-ALT",
@@ -1542,6 +1555,7 @@
                 "S-BIL",
                 "S-CB",
                 "S-CHOL",
+                "S-CK",
                 "S-CKDEPI",
                 "S-CREA",
                 "S-Ca",

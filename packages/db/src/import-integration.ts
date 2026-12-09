@@ -1,0 +1,311 @@
+// Run against a disposable, migrated database: DATABASE_URL=...openmarkers_import_test bun packages/db/src/import-integration.ts
+import { strict as assert } from "node:assert";
+
+import { eq } from "drizzle-orm";
+
+import { db } from "./db";
+import {
+  previewStoredImport,
+  applyReviewedImport,
+  type ImportRequest,
+} from "./import-service";
+import {
+  syncBiomarkers,
+  exportProfileData,
+  addResult,
+  updateResult,
+  batchAddResults,
+  updateUserPreferences,
+} from "./index";
+import {
+  profiles,
+  results,
+  importDocuments,
+  userPreferences,
+} from "./schema/app";
+import { Sex, UnitSystem } from "./types";
+
+const url = new URL(process.env.DATABASE_URL ?? "http://invalid");
+if (!url.pathname.endsWith("_import_test"))
+  throw new Error(
+    "Refusing integration tests outside a dedicated *_import_test database",
+  );
+await syncBiomarkers();
+const userId = `synthetic-import-test-${crypto.randomUUID()}`;
+const [profile] = await db
+  .insert(profiles)
+  .values({
+    authUserId: userId,
+    name: "Synthetic import test",
+    dateOfBirth: "1990-01-01",
+    sex: Sex.Male,
+  })
+  .returning();
+let failed = false;
+try {
+  const request: ImportRequest = {
+    profileId: profile.id,
+    format: "history",
+    sourceName: "synthetic.json",
+    input: [
+      ["Testosterone", "ng/dL", "2024-01-01", "500", "200 - 1000"],
+      ["Testosterone", "ng/dL", "2024-02-01", "<5", "200 - 1000"],
+    ],
+  };
+  const first = await previewStoredImport(userId, request);
+  assert.equal(first.newCount, 2);
+  assert.equal(first.errors.length, 0);
+  assert.equal(
+    (await db.select().from(results).where(eq(results.profileId, profile.id)))
+      .length,
+    0,
+    "preview must not mutate results",
+  );
+  await assert.rejects(
+    () => applyReviewedImport(userId, request, "0".repeat(64)),
+    /Preview changed/,
+  );
+  await assert.rejects(
+    () => previewStoredImport("other-user", request),
+    /Profile not found/,
+  );
+  assert.deepEqual(
+    await applyReviewedImport(userId, request, first.previewHash),
+    { inserted: 2, duplicates: 0, total: 2 },
+  );
+  const second = await previewStoredImport(userId, request);
+  assert.equal(second.duplicateCount, 2);
+  assert.equal(second.newCount, 0);
+  assert.deepEqual(
+    await applyReviewedImport(userId, request, second.previewHash),
+    { inserted: 0, duplicates: 2, total: 2 },
+  );
+  const conflicting: ImportRequest = {
+    ...request,
+    input: [
+      ["Testosterone", "ng/dL", "2024-01-01", "600", "200 - 1000"],
+      ["Testosterone", "ng/dL", "2024-03-01", "700", "200 - 1000"],
+    ],
+  };
+  const conflict = await previewStoredImport(userId, conflicting);
+  assert.equal(conflict.errors.length, 1);
+  await assert.rejects(
+    () => applyReviewedImport(userId, conflicting, conflict.previewHash),
+    /Resolve all validation/,
+  );
+  const saved = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, profile.id));
+  assert.equal(saved.length, 2, "conflict must roll back the entire batch");
+  assert.equal(saved.find((r) => r.date === "2024-01-01")?.value, "500");
+  assert.equal(saved.find((r) => r.date === "2024-02-01")?.value, "<5");
+  assert.equal(JSON.parse(saved[0].sourceRecord!).referenceRange, "200 - 1000");
+  assert.equal(
+    (
+      await db
+        .select()
+        .from(importDocuments)
+        .where(eq(importDocuments.profileId, profile.id))
+    ).length,
+    1,
+  );
+  const exported = (await exportProfileData(profile.id, userId)) as {
+    categories: {
+      biomarkers: { results: { value: string; unit: string }[] }[];
+    }[];
+  };
+  const exportedResults = exported.categories.flatMap((c) =>
+    c.biomarkers.flatMap((b) => b.results),
+  );
+  assert.equal(
+    exportedResults.find((r) => r.value === "500")?.unit,
+    "ng/dL",
+    "exports preserve reported units rather than SI display units",
+  );
+  // H1: an absent per-result unit must inherit storage units, never display preferences.
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "P-P-GLU",
+    date: "2024-01-01",
+    value: "5.5",
+  });
+  await updateUserPreferences(userId, { unit_system: UnitSystem.Conventional });
+  const rawExport = JSON.parse(
+    JSON.stringify(await exportProfileData(profile.id, userId)),
+  );
+  const glucose = rawExport.categories
+    .flatMap((c: any) => c.biomarkers)
+    .find((b: any) => b.id === "P-P-GLU");
+  assert.equal(glucose.unit, "mmol/l");
+  assert.equal(glucose.results[0].unit, "mmol/l");
+  assert.equal(glucose.results[0].value, "5.5");
+  const rawReplay: ImportRequest = {
+    ...request,
+    format: "native",
+    sourceName: "roundtrip.json",
+    input: rawExport,
+  };
+  const rawPreview = await previewStoredImport(userId, rawReplay);
+  assert.equal(rawPreview.errors.length, 0);
+  assert.equal(rawPreview.duplicateCount, 3);
+
+  // M7: laboratory/method/verbatim range and original documents survive native round trips.
+  const csv: ImportRequest = {
+    ...request,
+    format: "csv",
+    sourceName: "synthetic.csv",
+    input:
+      "biomarker,unit,date,value,reference range,laboratory,method\nTestosterone,ng/dL,2024-04-01,500,See note,Synthetic lab,Synthetic method",
+  };
+  const csvPreview = await previewStoredImport(userId, csv);
+  await applyReviewedImport(userId, csv, csvPreview.previewHash);
+  const provenanceExport = JSON.parse(
+    JSON.stringify(await exportProfileData(profile.id, userId)),
+  );
+  const native: ImportRequest = { ...rawReplay, input: provenanceExport };
+  const nativePreview = await previewStoredImport(userId, native);
+  assert.equal(nativePreview.errors.length, 0);
+  assert.equal(nativePreview.duplicateCount, 4);
+  const [copy] = await db
+    .insert(profiles)
+    .values({
+      authUserId: userId,
+      name: "Synthetic copy",
+      dateOfBirth: "1990-01-01",
+      sex: Sex.Male,
+    })
+    .returning();
+  const copyRequest = { ...native, profileId: copy.id };
+  const copyPreview = await previewStoredImport(userId, copyRequest);
+  assert.equal(copyPreview.errors.length, 0);
+  assert.equal(
+    (await applyReviewedImport(userId, copyRequest, copyPreview.previewHash))
+      .inserted,
+    4,
+  );
+  const copyRows = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, copy.id));
+  const csvSource = JSON.parse(
+    copyRows.find((r) => r.date === "2024-04-01")!.sourceRecord!,
+  );
+  assert.equal(csvSource.laboratory, "Synthetic lab");
+  assert.equal(csvSource.method, "Synthetic method");
+  assert.equal(csvSource.referenceRange, "See note");
+  const copyDocuments = await db
+    .select()
+    .from(importDocuments)
+    .where(eq(importDocuments.profileId, copy.id));
+  for (const document of provenanceExport.importDocuments)
+    assert(
+      copyDocuments.some(
+        (d) => d.digest === document.digest && d.payload === document.payload,
+      ),
+    );
+  assert.equal(copyDocuments.length, provenanceExport.importDocuments.length);
+  const repeatRequest = {
+    ...copyRequest,
+    input: JSON.parse(JSON.stringify(await exportProfileData(copy.id, userId))),
+  };
+  const repeatPreview = await previewStoredImport(userId, repeatRequest);
+  assert.equal(repeatPreview.errors.length, 0);
+  assert.equal(repeatPreview.duplicateCount, 4);
+  assert.equal(
+    (
+      await applyReviewedImport(
+        userId,
+        repeatRequest,
+        repeatPreview.previewHash,
+      )
+    ).inserted,
+    0,
+  );
+  assert.equal(
+    (
+      await db
+        .select()
+        .from(importDocuments)
+        .where(eq(importDocuments.profileId, copy.id))
+    ).length,
+    copyDocuments.length,
+    "repeated native round trips must not nest source documents",
+  );
+  const conflictingDocument = structuredClone(copyRequest);
+  (conflictingDocument.input as any).importDocuments[0].payload =
+    "tampered source";
+  const documentPreview = await previewStoredImport(
+    userId,
+    conflictingDocument,
+  );
+  assert(
+    documentPreview.errors.some((e) => e.message.includes("source document")),
+  );
+  await assert.rejects(
+    () =>
+      applyReviewedImport(
+        userId,
+        conflictingDocument,
+        documentPreview.previewHash,
+      ),
+    /Resolve all validation/,
+  );
+
+  // H2: batches cannot overwrite imports; explicit edits detach stale provenance.
+  const beforeBatch = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, profile.id));
+  await assert.rejects(
+    () =>
+      batchAddResults(userId, {
+        profile_id: profile.id,
+        date: "2024-04-01",
+        entries: [
+          { biomarker_id: "S-TESTO", value: "600" },
+          { biomarker_id: "P-P-GLU", value: "6" },
+        ],
+      }),
+    /already exist/,
+  );
+  const afterBatch = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, profile.id));
+  assert.deepEqual(
+    afterBatch,
+    beforeBatch,
+    "a conflicting manual batch must leave every original field untouched",
+  );
+  const target = afterBatch.find((r) => r.date === "2024-04-01")!;
+  await updateResult(userId, target.id, { value: "601" });
+  const [edited] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, target.id));
+  assert.equal(edited.sourceRecord, null);
+  assert.equal(edited.unit, "ng/dL");
+  assert.equal(
+    (
+      await db
+        .select()
+        .from(importDocuments)
+        .where(eq(importDocuments.profileId, profile.id))
+    ).length,
+    2,
+    "explicit edits retain original audit documents",
+  );
+  console.log(
+    "Import integration passed: preview, ownership, stale preview, apply, duplicate replay, atomic conflicts, thresholds, source audit, raw export, null-unit preference, provenance roundtrip, document conflicts, manual overwrite refusal, explicit-edit provenance.",
+  );
+} catch (error) {
+  failed = true;
+  console.error(error);
+} finally {
+  await db.delete(profiles).where(eq(profiles.authUserId, userId));
+  await db
+    .delete(userPreferences)
+    .where(eq(userPreferences.authUserId, userId));
+}
+process.exit(failed ? 1 : 0);

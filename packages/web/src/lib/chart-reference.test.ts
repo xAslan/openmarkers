@@ -1,0 +1,71 @@
+import { expect, test } from "bun:test";
+
+import type { Biomarker } from "../types";
+import { chartReference, referenceForResult } from "./chart-reference";
+const marker: Biomarker = {
+  id: "synthetic",
+  unit: "mg/dL",
+  refMin: 1,
+  refMax: 10,
+  results: [
+    { date: "2024-01-01", value: 4, refMin: 2, refMax: 8 },
+    { date: "2024-02-01", value: 5, refMin: 2, refMax: 8 },
+  ],
+};
+test("laboratory bounds override registry bounds in header and band", () => {
+  expect(chartReference(marker)).toMatchObject({
+    lab: true,
+    min: 2,
+    max: 8,
+    shade: true,
+  });
+});
+test("varying laboratory ranges suppress a misleading shared band", () => {
+  expect(
+    chartReference({
+      ...marker,
+      results: [marker.results[0], { ...marker.results[1], refMax: 9 }],
+    }).shade,
+  ).toBe(false);
+});
+test("one-sided laboratory ranges never borrow the missing bound from registry", () => {
+  expect(
+    referenceForResult(marker, { date: "2024-01-01", value: 4, refMax: 8 }),
+  ).toMatchObject({ min: undefined, max: 8, lab: true });
+});
+test("unparsed reported ranges do not masquerade as registry ranges", () => {
+  const r = referenceForResult(marker, {
+    date: "2024-01-01",
+    value: 4,
+    sourceRecord: { referenceRange: "See report" },
+  });
+  expect(r).toMatchObject({
+    lab: true,
+    min: undefined,
+    max: undefined,
+    text: "See report",
+  });
+});
+test("registry fallback is explicitly labelled", () => {
+  expect(referenceForResult(marker)).toMatchObject({
+    label: "Registry reference (fallback)",
+    min: 1,
+    max: 10,
+  });
+});
+test("imported TSH units show source verification warning without reinterpretation", () => {
+  expect(
+    chartReference({
+      ...marker,
+      id: "S-TSH",
+      results: [
+        {
+          date: "2024-01-01",
+          value: 0.002,
+          reportedUnit: "µIU/L",
+          sourceRecord: {},
+        },
+      ],
+    }),
+  ).toMatchObject({ imported: true, tshUnitWarning: true });
+});

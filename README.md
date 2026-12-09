@@ -2,7 +2,11 @@
 
 Open-source biomarker tracker with a Bun backend, Postgres database, and MCP server for AI agent access. The React SPA visualizes blood test / lab results over time using Recharts, fetching data from an authenticated API.
 
-## Quick Start
+## Private local hosting
+
+Use `docker compose up -d` and open http://localhost:3000. Read [SELF_HOSTING.md](SELF_HOSTING.md) for local login, private storage, import, backup and restore. This fork defaults to local authentication; hosted deployments must explicitly set `AUTH_MODE=hosted`.
+
+## Upstream hosted development
 
 ```bash
 bun install
@@ -21,6 +25,7 @@ cp packages/web/.env.example packages/web/.env # for API server + frontend
 ```
 
 Required variables in `packages/web/.env`:
+
 - `DATABASE_URL` — Postgres connection string
 - `AUTH_ISSUER` — OpenMarkers realm issuer
 - `AUTH_CLIENT_ID` — public OpenMarkers application client id
@@ -28,10 +33,10 @@ Required variables in `packages/web/.env`:
 - `AUTH_SERVICE_CLIENT_ID` / `AUTH_SERVICE_CLIENT_SECRET` — backend connection with billing usage write permission
 - `VITE_AUTH_ISSUER` / `VITE_AUTH_CLIENT_ID` — browser build-time realm configuration
 
-Push the schema to your database:
+Apply versioned migrations to your database:
 
 ```bash
-bun run db:push
+bun run db:migrate
 ```
 
 ## Architecture
@@ -98,6 +103,7 @@ browser prompt until the token needs refresh.
 ### Importing Lab Reports
 
 Upload a PDF or paste lab results text into Claude Code. Claude will:
+
 1. Call `get_schema` to learn all biomarker IDs and categories
 2. Map your lab test names to biomarker IDs
 3. Use `add_result` or `import_profile_data` to store the data
@@ -122,15 +128,15 @@ are owned by the Helm chart.
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `bun run dev` | Start Vite dev server + API server (Turborepo) |
-| `bun run build` | Production build (outputs to `packages/web/dist/`) |
-| `bun run format` | Format all packages with Prettier |
-| `bun run db:push` | Push Drizzle schema to Postgres |
-| `bun run db:generate` | Generate Drizzle migrations |
-| `bun run db:migrate` | Run Drizzle migrations |
-| `bun run db:studio` | Open Drizzle Studio |
+| Command               | Description                                        |
+| --------------------- | -------------------------------------------------- |
+| `bun run dev`         | Start Vite dev server + API server (Turborepo)     |
+| `bun run build`       | Production build (outputs to `packages/web/dist/`) |
+| `bun run format`      | Format all packages with Prettier                  |
+| `bun run db:push`     | Push Drizzle schema to Postgres                    |
+| `bun run db:generate` | Generate Drizzle migrations                        |
+| `bun run db:migrate`  | Run Drizzle migrations                             |
+| `bun run db:studio`   | Open Drizzle Studio                                |
 
 ## Helm Chart
 

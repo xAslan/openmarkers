@@ -10,6 +10,7 @@ import {
   biomarkers,
   results,
   userPreferences,
+  importDocuments,
 } from "./schema/app";
 import type {
   DbProfile,
@@ -19,7 +20,12 @@ import type {
   UserData,
 } from "./types";
 import { Sex, BiomarkerType, UnitSystem } from "./types";
-import { convert as convertUnit, convertRange, getDisplayUnit } from "./units";
+import {
+  convert as convertUnit,
+  convertRange,
+  getDisplayUnit,
+  convertThreshold,
+} from "./units";
 
 export type { DbProfile, DbBiomarker, DbResult, ProfileSummary, UserData };
 export type {
@@ -392,6 +398,8 @@ export async function updateResult(
   if (data.unit !== undefined) updates.unit = data.unit;
 
   if (Object.keys(updates).length === 0) return toResult(existing.result);
+  // A deliberate manual edit supersedes the extracted record. Original documents remain audited.
+  updates.sourceRecord = null;
 
   const [row] = await db
     .update(results)
@@ -529,15 +537,47 @@ export async function exportProfileData(
   profileId: number,
   authUserId: string,
 ): Promise<object | undefined> {
-  const data = await getProfileData(profileId, authUserId);
+  const data = await getRawProfileData(profileId, authUserId);
   if (!data) return undefined;
   const { id: _id, ...userWithoutId } = data.user;
-  return { user: userWithoutId, categories: data.categories };
+  // Exports must contain the reported measurements, never display-unit conversions.
+  const stored = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, profileId));
+  const documents = await db
+    .select()
+    .from(importDocuments)
+    .where(eq(importDocuments.profileId, profileId));
+  return {
+    user: userWithoutId,
+    categories: data.categories.map((category) => ({
+      ...category,
+      biomarkers: category.biomarkers.map((marker) => ({
+        ...marker,
+        results: stored
+          .filter((r) => r.biomarkerId === marker.id)
+          .map((r) => ({
+            date: r.date,
+            value: r.value,
+            unit: r.unit ?? marker.unit ?? null,
+            refMin: r.refMin,
+            refMax: r.refMax,
+            ...(r.sourceRecord
+              ? { sourceRecord: JSON.parse(r.sourceRecord) }
+              : {}),
+          })),
+      })),
+    })),
+    importDocuments: documents.map(
+      ({ id: _documentId, profileId: _profileId, ...document }) => document,
+    ),
+  };
 }
 
 function parseNumericValue(value: string): number | string {
   const num = Number(value);
-  return isNaN(num) ? value : num;
+  return Number.isFinite(num) ? num : value;
 }
 
 interface JsonUserData {
@@ -590,7 +630,7 @@ export async function importProfileData(
       refMinF: number | null;
       refMaxF: number | null;
       conventionalUnit: string | null;
-      type: string;
+      type: BiomarkerType;
       displayOrder: number;
     }[] = [];
     const resValues: {
@@ -668,78 +708,112 @@ export async function batchAddResults(
     }>;
   },
 ): Promise<{ inserted: number; skipped: number }> {
-  const profile = await getProfile(data.profile_id, authUserId);
-  if (!profile) throw new Error("Profile not found or not owned by user");
-  if (!data.entries.length) return { inserted: 0, skipped: 0 };
+  return db.transaction(async (tx) => {
+    const [profile] = await tx
+      .select()
+      .from(profiles)
+      .where(
+        and(
+          eq(profiles.id, data.profile_id),
+          eq(profiles.authUserId, authUserId),
+        ),
+      )
+      .limit(1)
+      .for("update");
+    if (!profile) throw new Error("Profile not found or not owned by user");
+    if (!data.entries.length) return { inserted: 0, skipped: 0 };
+    const local = process.env.AUTH_MODE !== "hosted";
+    if (local) {
+      const ids = data.entries.map((e) => e.biomarker_id);
+      if (new Set(ids).size !== ids.length)
+        throw new Error("Duplicate biomarkers in lab visit; no results saved");
+      const conflicts = await tx
+        .select({ biomarkerId: results.biomarkerId })
+        .from(results)
+        .where(
+          and(
+            eq(results.profileId, profile.id),
+            eq(results.date, data.date),
+            inArray(results.biomarkerId, ids),
+          ),
+        );
+      if (conflicts.length)
+        throw new Error(
+          `Results already exist for ${conflicts.map((r) => r.biomarkerId).join(", ")}; use explicit editing or reviewed import. No results saved.`,
+        );
+    }
 
-  // Ensure categories and biomarkers exist before inserting results
-  const catIds = new Set<string>();
-  const bioIds = new Set<string>();
-  for (const e of data.entries) {
-    if (e.category_id) catIds.add(e.category_id);
-    bioIds.add(e.biomarker_id);
-  }
+    // Ensure categories and biomarkers exist before inserting results
+    const catIds = new Set<string>();
+    const bioIds = new Set<string>();
+    for (const e of data.entries) {
+      if (e.category_id) catIds.add(e.category_id);
+      bioIds.add(e.biomarker_id);
+    }
 
-  if (catIds.size > 0) {
-    await db
-      .insert(categories)
-      .values([...catIds].map((id) => ({ id })))
-      .onConflictDoNothing();
-  }
+    if (catIds.size > 0) {
+      await tx
+        .insert(categories)
+        .values([...catIds].map((id) => ({ id })))
+        .onConflictDoNothing();
+    }
 
-  // Check which biomarkers already exist
-  const existingBios = await db
-    .select({ id: biomarkers.id })
-    .from(biomarkers)
-    .where(inArray(biomarkers.id, [...bioIds]));
-  const existingBioIds = new Set(existingBios.map((b) => b.id));
+    // Check which biomarkers already exist
+    const existingBios = await tx
+      .select({ id: biomarkers.id })
+      .from(biomarkers)
+      .where(inArray(biomarkers.id, [...bioIds]));
+    const existingBioIds = new Set(existingBios.map((b) => b.id));
 
-  // Create missing biomarkers (need category_id)
-  const missingBios = data.entries
-    .filter((e) => !existingBioIds.has(e.biomarker_id) && e.category_id)
-    .reduce((acc, e) => {
-      if (!acc.has(e.biomarker_id)) {
-        acc.set(e.biomarker_id, {
-          id: e.biomarker_id,
-          categoryId: e.category_id!,
-        });
-      }
-      return acc;
-    }, new Map<string, { id: string; categoryId: string }>());
+    // Create missing biomarkers (need category_id)
+    const missingBios = data.entries
+      .filter((e) => !existingBioIds.has(e.biomarker_id) && e.category_id)
+      .reduce((acc, e) => {
+        if (!acc.has(e.biomarker_id)) {
+          acc.set(e.biomarker_id, {
+            id: e.biomarker_id,
+            categoryId: e.category_id!,
+          });
+        }
+        return acc;
+      }, new Map<string, { id: string; categoryId: string }>());
 
-  if (missingBios.size > 0) {
-    await db
-      .insert(biomarkers)
-      .values([...missingBios.values()])
-      .onConflictDoNothing();
-  }
+    if (missingBios.size > 0) {
+      await tx
+        .insert(biomarkers)
+        .values([...missingBios.values()])
+        .onConflictDoNothing();
+    }
 
-  const resValues = data.entries.map((e) => ({
-    profileId: data.profile_id,
-    biomarkerId: e.biomarker_id,
-    date: data.date,
-    value: String(e.value),
-    refMin: e.ref_min ?? null,
-    refMax: e.ref_max ?? null,
-    unit: e.unit ?? null,
-  }));
-  const upserted = await db
-    .insert(results)
-    .values(resValues)
-    .onConflictDoUpdate({
-      target: [results.profileId, results.biomarkerId, results.date],
-      set: {
-        value: sql`excluded.value`,
-        refMin: sql`excluded.ref_min`,
-        refMax: sql`excluded.ref_max`,
-        unit: sql`excluded.unit`,
-      },
-    })
-    .returning({ id: results.id });
-  return {
-    inserted: upserted.length,
-    skipped: data.entries.length - upserted.length,
-  };
+    const resValues = data.entries.map((e) => ({
+      profileId: data.profile_id,
+      biomarkerId: e.biomarker_id,
+      date: data.date,
+      value: String(e.value),
+      refMin: e.ref_min ?? null,
+      refMax: e.ref_max ?? null,
+      unit: e.unit ?? null,
+    }));
+    const insert = tx.insert(results).values(resValues);
+    const upserted = local
+      ? await insert.returning({ id: results.id })
+      : await insert
+          .onConflictDoUpdate({
+            target: [results.profileId, results.biomarkerId, results.date],
+            set: {
+              value: sql`excluded.value`,
+              refMin: sql`excluded.ref_min`,
+              refMax: sql`excluded.ref_max`,
+              unit: sql`excluded.unit`,
+              sourceRecord: null,
+            },
+          })
+          .returning({ id: results.id });
+    return {
+      inserted: upserted.length,
+      skipped: data.entries.length - upserted.length,
+    };
+  });
 }
 
 export async function checkHandleAvailability(
@@ -876,13 +950,11 @@ async function assembleProfileData(
             let rRefMax = r.refMax;
             const resultUnit = r.unit ?? storedUnit;
 
-            if (
-              resultUnit &&
-              displayUnit &&
-              resultUnit !== displayUnit &&
-              typeof value === "number"
-            ) {
-              const converted = convertUnit(value, resultUnit, displayUnit, mw);
+            if (resultUnit && displayUnit && resultUnit !== displayUnit) {
+              const converted =
+                typeof value === "number"
+                  ? convertUnit(value, resultUnit, displayUnit, mw)
+                  : convertThreshold(value, resultUnit, displayUnit, mw);
               if (converted != null) value = converted;
               if (rRefMin != null || rRefMax != null) {
                 const cr = convertRange(
@@ -903,6 +975,11 @@ async function assembleProfileData(
               id: r.id,
               date: r.date,
               value,
+              reportedValue: r.value,
+              reportedUnit: resultUnit ?? undefined,
+              sourceRecord: r.sourceRecord
+                ? JSON.parse(r.sourceRecord)
+                : undefined,
               ...(rRefMin != null ? { refMin: rRefMin } : {}),
               ...(rRefMax != null ? { refMax: rRefMax } : {}),
               outOfRange: isOutOfRange(value, effectiveMin, effectiveMax),
@@ -1023,8 +1100,8 @@ export async function syncBiomarkers(): Promise<{
       refMaxF: def.refRanges?.female?.max ?? null,
       type:
         def.type === "qualitative"
-          ? ("qualitative" as const)
-          : ("quantitative" as const),
+          ? BiomarkerType.Qualitative
+          : BiomarkerType.Quantitative,
     };
 
     if (!existing) {

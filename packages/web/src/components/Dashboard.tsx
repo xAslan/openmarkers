@@ -12,7 +12,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import type { Category, UserData, I18n, Lang, Biomarker } from "../types.ts";
+import { usesLocalAuth } from "../lib/auth-client";
+import type {
+  Category,
+  UserData,
+  I18n,
+  Lang,
+  Biomarker,
+  DaysSinceResult,
+} from "../types.ts";
 import AiAnalysis from "./AiAnalysis.tsx";
 import BioAgeCard from "./BioAgeCard.tsx";
 import CategoryView from "./CategoryView.tsx";
@@ -215,6 +223,12 @@ export default function Dashboard({
   onMutate,
 }: DashboardProps) {
   const { t, tCat, tBio } = i18n;
+  const [localMode, setLocalMode] = useState(true);
+  useEffect(() => {
+    usesLocalAuth()
+      .then(setLocalMode)
+      .catch(() => {});
+  }, []);
 
   const reminders = useMemo(
     () =>
@@ -244,12 +258,23 @@ export default function Dashboard({
         </p>
       </div>
 
-      <AiAnalysis
-        userData={userData}
-        lang={lang}
-        i18n={i18n}
-        profileId={profileId}
-      />
+      {!localMode && (
+        <AiAnalysis
+          userData={userData}
+          lang={lang}
+          i18n={i18n}
+          profileId={profileId}
+        />
+      )}
+
+      {localMode && (
+        <p className="mb-6 rounded-xl border p-4 text-sm text-muted-foreground">
+          Private local history · Imported records are patient-maintained and
+          require verification against original laboratory reports. Chart values
+          may use your preferred display units; original values and laboratory
+          ranges remain in each result table.
+        </p>
+      )}
 
       <BioAgeCard
         results={bioAgeResults}

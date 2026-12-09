@@ -13,7 +13,32 @@ export const publicHandleSchema = z
     "Lowercase alphanumeric and hyphens, must start/end with alphanumeric",
   );
 
+export const sourceRecordSchema = z
+  .object({
+    name: z.string().max(500).optional(),
+    unit: z.string().max(500).optional(),
+    date: z.string().date().optional(),
+    value: z.string().max(500).optional(),
+    referenceRange: z.string().max(500).optional(),
+    laboratory: z.string().max(500).optional(),
+    method: z.string().max(500).optional(),
+    original: z.unknown().optional(),
+    biomarkerId: z.string().max(200).optional(),
+    refMin: z.number().finite().optional(),
+    refMax: z.number().finite().optional(),
+  })
+  .passthrough();
+export const importDocumentSchema = z.object({
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  format: z.enum(["history", "csv", "native"]),
+  sourceName: z.string().min(1).max(200),
+  payload: z.string().max(20 * 1024 * 1024),
+  mappings: z.string().max(100000),
+  createdAt: z.string().datetime().nullable().optional(),
+});
+
 export const importDataSchema = z.object({
+  importDocuments: z.array(importDocumentSchema).max(1000).optional(),
   user: z.object({
     name: z.string().min(1).max(200),
     dateOfBirth: z.string().date().optional(),
@@ -28,20 +53,24 @@ export const importDataSchema = z.object({
             z.object({
               id: z.string().min(1).max(200),
               unit: z.string().max(50).nullish(),
-              refMinM: z.number().nullish(),
-              refMaxM: z.number().nullish(),
-              refMinF: z.number().nullish(),
-              refMaxF: z.number().nullish(),
+              refMinM: z.number().finite().nullish(),
+              refMaxM: z.number().finite().nullish(),
+              refMinF: z.number().finite().nullish(),
+              refMaxF: z.number().finite().nullish(),
               conventionalUnit: z.string().max(50).nullish(),
               type: biomarkerTypeEnum.optional(),
               results: z
                 .array(
                   z
                     .object({
+                      sourceRecord: sourceRecordSchema.optional(),
                       date: z.string().date(),
-                      value: z.union([z.number(), z.string().max(200)]),
-                      refMin: z.number().nullish(),
-                      refMax: z.number().nullish(),
+                      value: z.union([
+                        z.number().finite(),
+                        z.string().max(200),
+                      ]),
+                      refMin: z.number().finite().nullish(),
+                      refMax: z.number().finite().nullish(),
                       unit: z.string().max(50).nullish(),
                     })
                     .refine(

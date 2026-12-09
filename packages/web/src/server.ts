@@ -3,10 +3,8 @@ import { join, resolve } from "node:path";
 
 import { createMcpHandler } from "@openmarkers/mcp-server";
 
-import {
-  verifyApplicationRequest,
-  verifyMcpRequest,
-} from "./auth-server.ts";
+import { verifyApplicationRequest, verifyMcpRequest } from "./auth-server.ts";
+import { isLocalAuth, localAuth } from "./local-auth";
 import {
   handleMcpOAuthPreflight,
   handleOAuthProtectedResource,
@@ -54,6 +52,10 @@ import {
   handleUpdateResult,
   handleDeleteResult,
 } from "./routes/results.ts";
+import {
+  handleImportPreview,
+  handleImportApply,
+} from "./routes/reviewed-import.ts";
 
 const MAX_BODY_SIZE = 20 * 1024 * 1024;
 
@@ -86,7 +88,7 @@ export function startWebServer(opts: {
   const hasFrontend = existsSync(join(resolvedPublicDir, "index.html"));
 
   return Bun.serve({
-    hostname: "0.0.0.0",
+    hostname: process.env.HOST || "127.0.0.1",
     port,
     maxRequestBodySize: MAX_BODY_SIZE,
     async fetch(req) {
@@ -103,6 +105,8 @@ export function startWebServer(opts: {
         } else if (ms > 3000) {
           console.warn(`${method} ${path} ${res.status} ${ms}ms (slow)`);
         }
+        if (url.pathname.startsWith("/api/") || url.pathname === "/mcp")
+          res.headers.set("Cache-Control", "no-store");
         return res;
       } catch (e) {
         console.error(`${method} ${path} 500 ${Date.now() - start}ms`, e);
@@ -117,6 +121,61 @@ export function startWebServer(opts: {
     path: string,
     method: string,
   ): Promise<Response> {
+    if (method === "GET" && path === "/api/health") {
+      try {
+        const { db } = await import("@openmarkers/db/src/db");
+        await db.execute("SELECT 1");
+        if (isLocalAuth) await localAuth.initialize();
+        return json({ status: "ok" });
+      } catch {
+        return json({ status: "unavailable" }, 503);
+      }
+    }
+    if (method === "GET" && path === "/api/auth/config")
+      return Response.json(
+        { mode: isLocalAuth ? "local" : "hosted" },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    if (isLocalAuth) {
+      // Cookies never authorize MCP, and unsafe browser requests must prove their origin.
+      if (
+        path.startsWith("/api/") &&
+        !["GET", "HEAD", "OPTIONS"].includes(method) &&
+        !localAuth.safeOrigin(req)
+      )
+        return error("Forbidden origin", 403);
+      if (path.startsWith("/api/auth/")) return localAuth.handle(req);
+      if (
+        path.startsWith("/api/public") ||
+        path === "/api/handle-available" ||
+        path.startsWith("/.well-known/")
+      )
+        return error("Public sharing and hosted OAuth are disabled", 404);
+      if (path === "/api/import" || path === "/api/import/check")
+        return error("Use the reviewed import preview and apply workflow", 409);
+      if (path.startsWith("/api/extract") || path.startsWith("/api/billing"))
+        return error(
+          "Cloud extraction and billing are disabled for local hosting",
+          403,
+        );
+      if (path === "/mcp" && !process.env.LOCAL_MCP_TOKEN)
+        return error(
+          "MCP is disabled; configure a dedicated read-only token to enable it",
+          404,
+        );
+      if (
+        path.startsWith("/api/profiles") &&
+        ["POST", "PATCH"].includes(method)
+      ) {
+        const body = await req
+          .clone()
+          .json()
+          .catch(() => null);
+        if (body?.is_public || body?.public_handle)
+          return error("Public sharing is disabled for local hosting", 403);
+      }
+    }
+
     if (
       method === "GET" &&
       (path === "/.well-known/oauth-protected-resource/mcp" ||
@@ -400,6 +459,17 @@ export function startWebServer(opts: {
       return handleBillingCheckout(req);
     }
 
+    if (
+      method === "POST" &&
+      (path === "/api/import/preview" || path === "/api/import/apply")
+    ) {
+      const auth = await requireAuth(req);
+      if (!authResult(auth)) return auth;
+      return path.endsWith("/preview")
+        ? handleImportPreview(req, auth)
+        : handleImportApply(req, auth);
+    }
+
     if (method === "POST" && path === "/api/import/check") {
       const auth = await requireAuth(req);
       if (!authResult(auth)) return auth;
@@ -439,7 +509,7 @@ if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000;
   startWebServer({
     port,
-    mcpHandler: createMcpHandler(),
+    mcpHandler: createMcpHandler(true),
   });
   console.log(`OpenMarkers API running on http://localhost:${port}`);
 }

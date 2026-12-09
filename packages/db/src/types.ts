@@ -63,6 +63,13 @@ export interface ProfileSummary {
 }
 
 export interface BiomarkerResult {
+  reportedValue?: string;
+  reportedUnit?: string;
+  sourceRecord?: {
+    referenceRange?: string;
+    laboratory?: string;
+    method?: string;
+  };
   id?: number;
   date: string;
   value: number | string;

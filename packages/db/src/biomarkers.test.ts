@@ -19,8 +19,8 @@ const compactRef = buildCompactReference();
 const mwMap = buildMolecularWeightMap();
 
 describe("biomarker registry", () => {
-  test("loads 140 biomarkers", () => {
-    expect(allBiomarkers.length).toBe(140);
+  test("loads 142 biomarkers", () => {
+    expect(allBiomarkers.length).toBe(142);
   });
 
   test("has 14 categories", () => {
@@ -56,7 +56,7 @@ describe("biomarker registry", () => {
   });
 
   test("compact reference has all biomarkers", () => {
-    expect(Object.keys(compactRef).length).toBe(140);
+    expect(Object.keys(compactRef).length).toBe(142);
   });
 
   test("molecular weight map has entries", () => {
@@ -202,7 +202,7 @@ describe("hematocrit % ↔ l/l", () => {
 describe("translations coverage", () => {
   for (const lang of ["en", "cs", "ru", "is"]) {
     const count = allBiomarkers.filter((b) => b.name[lang]).length;
-    test(`${lang}: ${count}/140 names (>95%)`, () => {
+    test(`${lang}: ${count}/142 names (>95%)`, () => {
       expect(count).toBeGreaterThan(133);
     });
   }

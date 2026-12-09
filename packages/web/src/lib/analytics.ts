@@ -1,6 +1,10 @@
 import { init, track as plausibleTrack } from "@plausible-analytics/tracker";
 
-const isProd = import.meta.env.PROD;
+// Telemetry is disabled for private self-hosting, including production builds.
+const isProd =
+  import.meta.env.PROD &&
+  import.meta.env.VITE_AUTH_MODE === "hosted" &&
+  import.meta.env.VITE_ENABLE_TELEMETRY === "true";
 
 if (isProd) {
   init({
@@ -38,5 +42,11 @@ export function track(
   props?: Props,
 ) {
   if (!isProd) return;
-  plausibleTrack(event, { props });
+  plausibleTrack(event, {
+    props: props
+      ? Object.fromEntries(
+          Object.entries(props).map(([key, value]) => [key, String(value)]),
+        )
+      : undefined,
+  });
 }

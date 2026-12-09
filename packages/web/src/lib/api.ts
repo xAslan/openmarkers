@@ -1,4 +1,15 @@
-import { Sex, UnitSystem } from "../../types";
+import { Sex, UnitSystem } from "../types";
+
+export interface ExtractedData {
+  user: { name: string; dateOfBirth?: string; sex?: string };
+  categories: {
+    id: string;
+    biomarkers: {
+      id: string;
+      results: { date: string; value: number | string }[];
+    }[];
+  }[];
+}
 
 export interface ProfileSummary {
   id: number;
@@ -85,7 +96,8 @@ export const api = {
     post<{ ok: boolean; profile_id: number }>("/api/import", data),
   extractLabReport: (data: { file: string; fileName: string }) =>
     post<{
-      data: Record<string, unknown>;
+      data: ExtractedData;
+      categoryMap: Record<string, string>;
       resultCount: number;
       units: Record<string, string>;
       suspicious: Record<string, boolean>;
