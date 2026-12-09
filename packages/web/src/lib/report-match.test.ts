@@ -32,3 +32,14 @@ test("report comparison provenance remains visible without claiming clinical val
     sourceNames: ["Synthetic consolidated report"],
   });
 });
+
+test("manual baseline records cannot claim a supplied-report match", () => {
+  expect(
+    reportMatchSummary([
+      {
+        ...matched,
+        sourceRecord: { ...matched.sourceRecord, kind: "manual-baseline" },
+      },
+    ]),
+  ).toMatchObject({ allMatched: false, matchedCount: 0 });
+});

@@ -70,22 +70,124 @@ test("imported TSH units show source verification warning without reinterpretati
   ).toMatchObject({ imported: true, tshUnitWarning: true });
 });
 
-
 test("unparsed supplied ranges stay labelled laboratory ranges in the chart header", () => {
-  expect(chartReference({ ...marker, results: [{ date: "2030-01-15", value: 6, reportedValue: "6", reportedUnit: "synthetic-unit", sourceRecord: { referenceRange: "Morning: see supplied report" } }] })).toMatchObject({
-    label: "Laboratory range", text: "Morning: see supplied report", unit: "synthetic-unit", min: undefined, max: undefined,
+  expect(
+    chartReference({
+      ...marker,
+      results: [
+        {
+          date: "2030-01-15",
+          value: 6,
+          reportedValue: "6",
+          reportedUnit: "synthetic-unit",
+          sourceRecord: { referenceRange: "Morning: see supplied report" },
+        },
+      ],
+    }),
+  ).toMatchObject({
+    label: "Laboratory range",
+    text: "Morning: see supplied report",
+    unit: "synthetic-unit",
+    min: undefined,
+    max: undefined,
   });
 });
 test("missing classification does not display a registry range as an applicable fallback", () => {
-  expect(chartReference({ ...marker, results: [{ date: "2030-01-15", value: "4.5", reportedValue: "4.5" }] })).toMatchObject({ label: "Reference range unavailable", min: undefined, max: undefined, text: "" });
+  expect(
+    chartReference({
+      ...marker,
+      results: [{ date: "2030-01-15", value: "4.5", reportedValue: "4.5" }],
+    }),
+  ).toMatchObject({
+    label: "Reference range unavailable",
+    min: undefined,
+    max: undefined,
+    text: "",
+  });
 });
 
 test("whitespace-only source ranges are not treated as supplied laboratory ranges", () => {
-  expect(referenceForResult(marker, { date: "2030-01-15", value: 5, outOfRange: false, sourceRecord: { referenceRange: "   " } })).toMatchObject({ lab: false, label: "Registry reference (fallback)", min: 1, max: 10 });
+  expect(
+    referenceForResult(marker, {
+      date: "2030-01-15",
+      value: 5,
+      outOfRange: false,
+      sourceRecord: { referenceRange: "   " },
+    }),
+  ).toMatchObject({
+    lab: false,
+    label: "Registry reference (fallback)",
+    min: 1,
+    max: 10,
+  });
 });
 
 test("manual unit edits keep adjusted and immutable original ranges distinct", () => {
-  const sourceRecord = { unit: "original-unit", referenceRange: "1 - 8", manualEdit: { changedAt: "2030-01-15T00:00:00Z", fields: ["unit"], rangeStatus: "converted" as const, rangeUnit: "new-unit", referenceRange: "10 - 80" } };
-  expect(referenceForResult(marker, { date: "2030-01-15", value: 50, refMin: 10, refMax: 80, reportedUnit: "new-unit", sourceRecord })).toMatchObject({ label: "Manually adjusted range", text: "10 - 80", unit: "new-unit" });
-  expect(referenceForResult(marker, { date: "2030-01-15", value: 50, sourceRecord: { ...sourceRecord, manualEdit: { ...sourceRecord.manualEdit, rangeStatus: "unavailable" } } })).toMatchObject({ min: undefined, max: undefined, text: "", label: "Reference range unavailable after manual edit" });
+  const sourceRecord = {
+    unit: "original-unit",
+    referenceRange: "1 - 8",
+    manualEdit: {
+      changedAt: "2030-01-15T00:00:00Z",
+      fields: ["unit"],
+      rangeStatus: "converted" as const,
+      rangeUnit: "new-unit",
+      referenceRange: "10 - 80",
+    },
+  };
+  expect(
+    referenceForResult(marker, {
+      date: "2030-01-15",
+      value: 50,
+      refMin: 10,
+      refMax: 80,
+      reportedUnit: "new-unit",
+      sourceRecord,
+    }),
+  ).toMatchObject({
+    label: "Manually adjusted range",
+    text: "10 - 80",
+    unit: "new-unit",
+  });
+  expect(
+    referenceForResult(marker, {
+      date: "2030-01-15",
+      value: 50,
+      sourceRecord: {
+        ...sourceRecord,
+        manualEdit: { ...sourceRecord.manualEdit, rangeStatus: "unavailable" },
+      },
+    }),
+  ).toMatchObject({
+    min: undefined,
+    max: undefined,
+    text: "",
+    label: "Reference range unavailable after manual edit",
+  });
+});
+
+test("a previous manual entry is not imported laboratory evidence", () => {
+  const sourceRecord = {
+    kind: "manual-baseline" as const,
+    value: "4",
+    unit: "mg/L",
+    referenceRange: "1 - 8",
+    manualEdit: {
+      changedAt: "2030-01-15T00:00:00Z",
+      fields: ["value"],
+      rangeStatus: "retained" as const,
+      rangeUnit: "mg/L",
+    },
+  };
+  const reference = chartReference({
+    ...marker,
+    results: [
+      { date: "2030-01-15", value: 5, refMin: 1, refMax: 8, sourceRecord },
+    ],
+  });
+  expect(reference).toMatchObject({
+    imported: false,
+    label: "Previous manual-entry range",
+    text: "1 - 8",
+    unit: "mg/L",
+  });
 });

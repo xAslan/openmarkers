@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import { and, eq } from "drizzle-orm";
 
@@ -60,11 +61,26 @@ function classify(
       });
     audits.set(document.digest, document);
   }
+  const shiftedSources = new Map<string, unknown[]>();
   const seen = new Map<string, ImportRow>();
   for (const r of existing) {
     const source = r.sourceRecord
       ? (JSON.parse(r.sourceRecord) as ImportRow)
       : null;
+    // An explicitly moved observation still owns its original source identity.
+    // Only exact source matches are blocked; unrelated observations remain new.
+    if (
+      source?.original != null &&
+      source.date &&
+      source.date !== r.date &&
+      (source as ImportRow & { manualEdit?: unknown }).manualEdit
+    ) {
+      const key = rowKey({ biomarkerId: r.biomarkerId, date: source.date });
+      shiftedSources.set(key, [
+        ...(shiftedSources.get(key) ?? []),
+        source.original,
+      ]);
+    }
     seen.set(rowKey({ biomarkerId: r.biomarkerId, date: r.date }), {
       name: r.biomarkerId,
       biomarkerId: r.biomarkerId,
@@ -93,6 +109,20 @@ function classify(
         row: i + 1,
         message:
           "Conflicting result for this biomarker/date; no data will be overwritten. Different laboratories/methods require review.",
+      });
+      return "conflict" as const;
+    }
+    const original = row.sourceRecord?.original ?? row.original;
+    if (
+      original != null &&
+      shiftedSources
+        .get(key)
+        ?.some((source) => isDeepStrictEqual(source, original))
+    ) {
+      preview.errors.push({
+        row: i + 1,
+        message:
+          "This original observation has a manually edited date; review the existing result before reimporting. No duplicate will be added.",
       });
       return "conflict" as const;
     }

@@ -2,7 +2,9 @@ import type { BiomarkerResult } from "../types";
 
 export function reportMatchSummary(results: BiomarkerResult[]) {
   const matched = results.filter(
-    (result) => result.sourceRecord?.verification?.status === "matched-report",
+    (result) =>
+      result.sourceRecord?.kind !== "manual-baseline" &&
+      result.sourceRecord?.verification?.status === "matched-report",
   );
   return {
     allMatched: results.length > 0 && matched.length === results.length,

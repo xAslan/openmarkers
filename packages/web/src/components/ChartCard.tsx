@@ -31,7 +31,12 @@ import { cn } from "@/lib/utils";
 import { chartReference, referenceForResult } from "../lib/chart-reference";
 import { numericRangeStatus } from "../lib/chart-status";
 import { reportMatchSummary } from "../lib/report-match";
-import type { Biomarker, BiomarkerResult, I18n, TrendResult } from "../types.ts";
+import type {
+  Biomarker,
+  BiomarkerResult,
+  I18n,
+  TrendResult,
+} from "../types.ts";
 import ResultEditor from "./ResultEditor.tsx";
 
 function formatDate(dateStr: string): string {
@@ -114,8 +119,20 @@ function CustomDot({ cx, cy, payload }: CustomDotProps) {
       cx={cx}
       cy={cy}
       r={5}
-      fill={out == null ? "rgb(107, 114, 128)" : out ? "rgb(220, 38, 38)" : "rgb(22, 163, 74)"}
-      stroke={out == null ? "rgb(75, 85, 99)" : out ? "rgb(185, 28, 28)" : "rgb(21, 128, 61)"}
+      fill={
+        out == null
+          ? "rgb(107, 114, 128)"
+          : out
+            ? "rgb(220, 38, 38)"
+            : "rgb(22, 163, 74)"
+      }
+      stroke={
+        out == null
+          ? "rgb(75, 85, 99)"
+          : out
+            ? "rgb(185, 28, 28)"
+            : "rgb(21, 128, 61)"
+      }
       strokeWidth={2}
     />
   );
@@ -295,7 +312,10 @@ export default memo(function ChartCard({
         <div className="flex items-start gap-1.5">
           <div className="shrink-0 mt-0.5">
             {out == null ? (
-              <Info aria-label={t("rangeClassificationUnavailable")} className="w-4 h-4 text-muted-foreground" />
+              <Info
+                aria-label={t("rangeClassificationUnavailable")}
+                className="w-4 h-4 text-muted-foreground"
+              />
             ) : out ? (
               <TriangleAlert className="w-4 h-4 text-destructive" />
             ) : isWarning ? (
@@ -372,18 +392,28 @@ export default memo(function ChartCard({
           <p className="text-xs text-muted-foreground">{biomarker.note}</p>
         </div>
       )}
-      {biomarker.results.some(result => result.sourceRecord?.manualEdit) && <p className="mb-3 text-xs text-muted-foreground">Some results were manually edited after extraction. Current chart values may differ from the preserved original laboratory results below. Edited results are not marked as matched to the supplied report.</p>}
-      {reference.imported && (
+      {biomarker.results.some((result) => result.sourceRecord?.manualEdit) && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          Some results were manually edited. Current chart values may differ
+          from preserved original reports or previous manual entries below. An
+          edit does not establish a match to a laboratory report.
+        </p>
+      )}
+      {(reference.imported || reference.tshUnitWarning) && (
         <div className="mb-3 rounded-md border border-amber-300/50 bg-amber-50/50 p-2 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-300">
           <p className="font-medium">
-            {reportMatch.allMatched
-              ? "Matched to supplied report"
-              : "Source extraction unverified"}
+            {!reference.imported
+              ? "Unit confirmation needed"
+              : reportMatch.allMatched
+                ? "Matched to supplied report"
+                : "Source extraction unverified"}
           </p>
           <p>
-            {reportMatch.allMatched
-              ? "Compared with the supplied report, which may be a consolidated summary. This does not verify original laboratory reports or clinical interpretation."
-              : "Check imported measurements, units and laboratory ranges against the original reports before using them for care decisions."}
+            {!reference.imported
+              ? "These manual entries do not establish laboratory provenance."
+              : reportMatch.allMatched
+                ? "Compared with the supplied report, which may be a consolidated summary. This does not verify original laboratory reports or clinical interpretation."
+                : "Check imported measurements, units and laboratory ranges against the original reports before using them for care decisions."}
           </p>
           {reportMatch.matchedCount > 0 && (
             <p className="mt-1">
@@ -489,7 +519,7 @@ export default memo(function ChartCard({
       {biomarker.results.some((r) => r.reportedValue != null) && (
         <details className="mt-3 text-xs">
           <summary className="cursor-pointer text-muted-foreground">
-            Original laboratory results
+            Original records and previous manual entries
           </summary>
           <p className="my-2 text-muted-foreground">
             Reported values and units are preserved below. A match indicates a
@@ -502,19 +532,34 @@ export default memo(function ChartCard({
                 <tr>
                   <th>Date</th>
                   <th>Reported value</th>
-                  <th>Laboratory range</th>
+                  <th>Original recorded range</th>
                   <th>Laboratory / method</th>
-                  <th>Report comparison</th>
+                  <th>Source / comparison</th>
                 </tr>
               </thead>
               <tbody>
                 {biomarker.results.map((r, i) => (
                   <tr className="border-t" key={r.id ?? i}>
-                    <td className="py-1">{r.sourceRecord?.manualEdit ? r.sourceRecord.date ?? r.date : r.date}</td>
+                    <td className="py-1">
+                      {r.sourceRecord?.manualEdit
+                        ? (r.sourceRecord.date ?? r.date)
+                        : r.date}
+                    </td>
                     <td>
-                      {r.sourceRecord?.manualEdit ? r.sourceRecord.value ?? r.reportedValue ?? r.value : r.reportedValue ?? r.value}{" "}
-                      {r.sourceRecord?.manualEdit ? r.sourceRecord.unit ?? r.reportedUnit ?? biomarker.unit : r.reportedUnit ?? biomarker.unit}
-                      {r.sourceRecord?.manualEdit && <p className="text-muted-foreground">Current stored result was manually edited ({r.sourceRecord.manualEdit.fields.join(", ")}).</p>}
+                      {r.sourceRecord?.manualEdit
+                        ? (r.sourceRecord.value ?? r.reportedValue ?? r.value)
+                        : (r.reportedValue ?? r.value)}{" "}
+                      {r.sourceRecord?.manualEdit
+                        ? (r.sourceRecord.unit ??
+                          r.reportedUnit ??
+                          biomarker.unit)
+                        : (r.reportedUnit ?? biomarker.unit)}
+                      {r.sourceRecord?.manualEdit && (
+                        <p className="text-muted-foreground">
+                          Current stored result was manually edited (
+                          {r.sourceRecord.manualEdit.fields.join(", ")}).
+                        </p>
+                      )}
                     </td>
                     <td>{r.sourceRecord?.referenceRange || "Not provided"}</td>
                     <td>
@@ -523,8 +568,10 @@ export default memo(function ChartCard({
                         .join(" / ") || "Not provided"}
                     </td>
                     <td>
-                      {r.sourceRecord?.verification?.status ===
-                      "matched-report" ? (
+                      {r.sourceRecord?.kind === "manual-baseline" ? (
+                        "Previous manual entry; no laboratory source supplied"
+                      ) : r.sourceRecord?.verification?.status ===
+                        "matched-report" ? (
                         <>
                           <p>
                             Matched to supplied report:{" "}

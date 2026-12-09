@@ -375,6 +375,24 @@ try {
     dateSource.manualEdits[0].previousVerification,
     originalSource.verification,
   );
+  const movedReplay = await previewStoredImport(userId, csv);
+  assert.deepEqual(movedReplay.statuses, ["conflict"]);
+  assert.equal(movedReplay.newCount, 0);
+  assert.match(movedReplay.errors[0].message, /manually edited date/);
+  await assert.rejects(
+    applyReviewedImport(userId, csv, movedReplay.previewHash),
+    /Resolve all validation errors/,
+  );
+  const distinctSource = {
+    ...csv,
+    input: String(csv.input).replace(
+      "Synthetic method",
+      "Different synthetic method",
+    ),
+  };
+  const distinctPreview = await previewStoredImport(userId, distinctSource);
+  assert.deepEqual(distinctPreview.statuses, ["new"]);
+  assert.equal(distinctPreview.errors.length, 0);
   await updateResult(userId, target.id, { value: "601" });
   const [edited] = await db
     .select()
@@ -524,6 +542,33 @@ try {
   assert.equal(disputedTsh.unit, undefined);
   assert.equal(disputedTsh.trend, null);
   assert(disputedTsh.note?.includes("Reported TSH unit needs verification"));
+
+  const handEntered = await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-fTESTO",
+    date: "2031-01-01",
+    value: "8",
+    unit: "ng/dL",
+    ref_min: 2,
+    ref_max: 10,
+  });
+  await updateResult(userId, handEntered.id, { value: "9" });
+  const [handEdited] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, handEntered.id));
+  const manualSource = JSON.parse(handEdited.sourceRecord!);
+  assert.equal(manualSource.kind, "manual-baseline");
+  assert.deepEqual(manualSource.original, {
+    date: "2031-01-01",
+    value: "8",
+    unit: "ng/dL",
+    refMin: 2,
+    refMax: 10,
+  });
+  assert.equal(manualSource.verification, undefined);
+  assert.equal(handEdited.value, "9");
+  assert.equal(manualSource.manualEdit.rangeStatus, "retained");
 
   const [providerProfile] = await db
     .insert(profiles)

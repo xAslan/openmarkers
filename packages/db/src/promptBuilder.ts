@@ -4,9 +4,9 @@ import {
   getAllDates,
   getRelevantCorrelations,
 } from "./analytics";
-import { resultReference } from "./result-reference";
 import { calculatePhenoAge } from "./bioage";
 import { LANGS } from "./i18n";
+import { resultReference } from "./result-reference";
 import type { UserData, I18n, Lang, Biomarker, BiomarkerResult } from "./types";
 import { Sex } from "./types";
 
@@ -23,15 +23,38 @@ function pushNote(lines: string[], bio: { note?: string }) {
 
 function promptRange(bio: Biomarker, result: BiomarkerResult) {
   const bounds = resultReference(result, bio.refMin, bio.refMax);
-  const classifiable = typeof result.value === "number" && Number.isFinite(result.value) && (bounds.refMin != null || bounds.refMax != null);
-  const numeric = [bounds.refMin != null ? `min: ${bounds.refMin}` : "", bounds.refMax != null ? `max: ${bounds.refMax}` : ""].filter(Boolean).join(", ");
+  const classifiable =
+    typeof result.value === "number" &&
+    Number.isFinite(result.value) &&
+    (bounds.refMin != null || bounds.refMax != null);
+  const numeric = [
+    bounds.refMin != null ? `min: ${bounds.refMin}` : "",
+    bounds.refMax != null ? `max: ${bounds.refMax}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
   const original = result.sourceRecord?.referenceRange?.trim();
   const supplied = result.refMin != null || result.refMax != null || !!original;
+  const editStatus = result.sourceRecord?.manualEdit?.rangeStatus;
+  const adjusted = editStatus === "converted" || editStatus === "replaced";
+  const rangeLabel = adjusted
+    ? "manually adjusted"
+    : result.sourceRecord?.kind === "manual-baseline"
+      ? "previous manual-entry"
+      : supplied
+        ? "laboratory"
+        : "registry fallback";
   return {
     ...bounds,
     classifiable,
-    status: classifiable ? (isOutOfRange(result.value, bounds.refMin, bounds.refMax) ? "OUT OF RANGE" : "in range") : "UNCLASSIFIED",
-    text: numeric ? `${supplied ? "laboratory" : "registry fallback"} range: ${numeric} ${bio.unit || ""}` : "no applicable numeric range",
+    status: classifiable
+      ? isOutOfRange(result.value, bounds.refMin, bounds.refMax)
+        ? "OUT OF RANGE"
+        : "in range"
+      : "UNCLASSIFIED",
+    text: numeric
+      ? `${rangeLabel} range: ${numeric} ${bio.unit || ""}`
+      : "no applicable numeric range",
     original,
   };
 }
@@ -72,7 +95,9 @@ export function buildPrompt(
   );
   lines.push("- Potential concerns or patterns worth discussing with a doctor");
   lines.push("- Positive findings (what looks good)");
-  lines.push("Treat UNCLASSIFIED results as unknown, not normal. Do not substitute registry ranges for missing bounds in a supplied laboratory range. Do not numerically interpret quarantined/disputed units or infer causation from correlations.");
+  lines.push(
+    "Treat UNCLASSIFIED results as unknown, not normal. Do not substitute registry ranges for missing bounds in a supplied laboratory range. Do not numerically interpret quarantined/disputed units or infer causation from correlations.",
+  );
   lines.push("");
 
   lines.push("## Patient Profile");
@@ -145,11 +170,25 @@ export function buildPrompt(
       lines.push(`- ${tBio(bio.id, "name")} (${bio.id}):`);
       for (const result of bio.results) {
         const range = promptRange(bio, result);
-        const valueUnit = typeof result.value === "number" ? bio.unit : result.reportedUnit ?? bio.unit;
-        lines.push(`  - ${result.date}: ${fmtVal(result.value)} ${valueUnit || ""} [${range.status}; ${range.text}]`);
-        if (result.reportedValue != null) lines.push(`    Reported: ${result.reportedValue} ${result.reportedUnit || ""}`);
-        if (range.original) lines.push(`    Originally supplied laboratory range: ${range.original} ${result.sourceRecord?.unit ?? result.reportedUnit ?? ""}`);
-        if (result.sourceRecord?.manualEdit) lines.push(`    Manually edited: ${result.sourceRecord.manualEdit.fields.join(", ")}; current range status: ${result.sourceRecord.manualEdit.rangeStatus}. Original extraction: ${result.sourceRecord.value ?? "not supplied"} ${result.sourceRecord.unit ?? ""}. Not verified against the supplied report after editing.`);
+        // Display values, including thresholds, use the marker display unit.
+        // Quarantined strings already include their unit and have no marker unit.
+        const valueUnit = bio.unit;
+        lines.push(
+          `  - ${result.date}: ${fmtVal(result.value)} ${valueUnit || ""} [${range.status}; ${range.text}]`,
+        );
+        const manualBaseline = result.sourceRecord?.kind === "manual-baseline";
+        if (result.reportedValue != null)
+          lines.push(
+            `    ${result.sourceRecord?.manualEdit ? "Current stored" : "Reported"}: ${result.reportedValue} ${result.reportedUnit || ""}`,
+          );
+        if (range.original)
+          lines.push(
+            `    ${manualBaseline ? "Previous manual-entry range" : "Originally supplied laboratory range"}: ${range.original} ${result.sourceRecord?.unit ?? result.reportedUnit ?? ""}`,
+          );
+        if (result.sourceRecord?.manualEdit)
+          lines.push(
+            `    Manually edited: ${result.sourceRecord.manualEdit.fields.join(", ")}; current range status: ${result.sourceRecord.manualEdit.rangeStatus}. ${manualBaseline ? "Previous manual entry" : "Original extraction"}: ${result.sourceRecord.value ?? "not supplied"} ${result.sourceRecord.unit ?? ""}. ${manualBaseline ? "No laboratory source was supplied." : "Not verified against the supplied report after editing."}`,
+          );
       }
       pushNote(lines, bio);
     }

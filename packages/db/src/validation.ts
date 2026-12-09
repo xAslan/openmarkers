@@ -15,6 +15,7 @@ export const publicHandleSchema = z
 
 export const sourceRecordSchema = z
   .object({
+    kind: z.literal("manual-baseline").optional(),
     name: z.string().max(500).optional(),
     unit: z.string().max(500).optional(),
     date: z.string().date().optional(),
