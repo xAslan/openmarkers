@@ -145,11 +145,9 @@ export function getDateSnapshot(
           refMin: effectiveRefMin,
           refMax: effectiveRefMax,
           value: result.value,
-          outOfRange: isOutOfRange(
-            result.value,
-            effectiveRefMin,
-            effectiveRefMax,
-          ),
+          outOfRange: typeof result.value === "number" && Number.isFinite(result.value) && (effectiveRefMin != null || effectiveRefMax != null)
+            ? isOutOfRange(result.value, effectiveRefMin, effectiveRefMax)
+            : undefined,
         });
       }
     }

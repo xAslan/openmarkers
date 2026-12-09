@@ -22,6 +22,21 @@ export const sourceRecordSchema = z
     referenceRange: z.string().max(500).optional(),
     laboratory: z.string().max(500).optional(),
     method: z.string().max(500).optional(),
+    manualEdit: z
+      .object({
+        changedAt: z.string().datetime(),
+        fields: z.array(z.string().max(40)).max(10),
+        rangeStatus: z.enum([
+          "retained",
+          "converted",
+          "replaced",
+          "unavailable",
+        ]),
+        rangeUnit: z.string().max(500).nullable(),
+        referenceRange: z.string().max(500).optional(),
+      })
+      .optional(),
+    manualEdits: z.array(z.unknown()).optional(),
     verification: z
       .object({
         status: z.literal("matched-report"),

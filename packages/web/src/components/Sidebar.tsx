@@ -235,13 +235,13 @@ export default function Sidebar({
                               {outCount > 0 ? (
                                 <Badge
                                   variant="destructive"
-                                  title={!summary.complete ? "Known flagged results; classification incomplete" : "Flagged results"}
+                                  title={t(!summary.complete ? "knownFlaggedIncomplete" : "flaggedResults")} aria-label={`${outCount} ${t(!summary.complete ? "knownFlaggedIncomplete" : "flaggedResults")}`}
                                   className="shrink-0 ml-auto"
                                 >
                                   {outCount}{!summary.complete ? " · —" : ""}
                                 </Badge>
                               ) : !summary.complete ? (
-                                <Badge variant="secondary" title="Classification incomplete" className="shrink-0 ml-auto">—</Badge>
+                                <Badge variant="secondary" title={t("classificationIncomplete")} aria-label={t("classificationIncomplete")} className="shrink-0 ml-auto">—</Badge>
                               ) : (
                                 <Badge
                                   variant="success"

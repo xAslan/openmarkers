@@ -4,28 +4,31 @@ export function referenceForResult(
   marker: Biomarker,
   result?: BiomarkerResult,
 ) {
+  const manual = result?.sourceRecord?.manualEdit;
+  const rangeUnavailable = manual?.rangeStatus === "unavailable";
+  const adjusted = manual?.rangeStatus === "converted" || manual?.rangeStatus === "replaced";
   const lab =
     result?.refMin != null ||
     result?.refMax != null ||
-    !!result?.sourceRecord?.referenceRange;
+    !!result?.sourceRecord?.referenceRange?.trim();
   // An unavailable backend classification must not acquire a normal-looking registry band.
   const registryAvailable = !result || result.outOfRange != null;
-  const min = lab ? result?.refMin : registryAvailable ? marker.refMin : undefined;
-  const max = lab ? result?.refMax : registryAvailable ? marker.refMax : undefined;
+  const min = rangeUnavailable ? undefined : lab ? result?.refMin : registryAvailable ? marker.refMin : undefined;
+  const max = rangeUnavailable ? undefined : lab ? result?.refMax : registryAvailable ? marker.refMax : undefined;
   const numericText = [
     min != null ? `Min ${min}` : "",
     max != null ? `Max ${max}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  const reported = result?.sourceRecord?.referenceRange;
+  const reported = rangeUnavailable ? undefined : adjusted ? manual?.referenceRange?.trim() : result?.sourceRecord?.referenceRange?.trim();
   return {
     lab,
     min,
     max,
-    label: lab ? "Laboratory range" : registryAvailable ? "Registry reference (fallback)" : "Reference range unavailable",
+    label: rangeUnavailable ? "Reference range unavailable after manual edit" : adjusted ? "Manually adjusted range" : lab ? "Laboratory range" : registryAvailable ? "Registry reference (fallback)" : "Reference range unavailable",
     text: reported || numericText,
-    unit: reported ? (result?.reportedUnit ?? marker.unit) : marker.unit,
+    unit: reported ? (adjusted ? manual?.rangeUnit : result?.sourceRecord?.unit ?? result?.reportedUnit ?? marker.unit) : marker.unit,
   };
 }
 

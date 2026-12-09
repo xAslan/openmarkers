@@ -190,3 +190,37 @@ test("distinct source-coded Omega-3 observations never collapse into the generic
     p.rows.map((r) => (r.original as (typeof input)[number]).code),
   ).toEqual(["90908-5", "90911-9"]);
 });
+
+test("ratio and titer strings are never truncated to an apparent numeric measurement", () => {
+  for (const value of ["1:80", "4.5:1", "1/80", "4.5 : 1"]) {
+    const p = previewImport(
+      [{ display: "ANA", effective: "2030-01-01", value }],
+      "provider",
+    );
+    expect(p.errors).toEqual([]);
+    expect(p.rows[0].value).toBe(value);
+    expect(p.rows[0].unit).toBe("");
+    expect(p.warnings.some((w) => w.message.includes("no scalar"))).toBe(true);
+  }
+});
+test("UTC and timezone-free timestamps require date confirmation rather than assuming collection timezone", () => {
+  const utc = previewImport(
+    [{ ...observation, effective: "2030-01-01T00:30:00Z" }],
+    "provider",
+  );
+  expect(utc.rows[0].date).toBe("2030-01-01");
+  expect(
+    utc.warnings.some(
+      (w) => w.message.includes("UTC") && w.message.includes("Confirm"),
+    ),
+  ).toBe(true);
+  const unspecified = previewImport(
+    [{ ...observation, effective: "2030-01-01T00:30:00" }],
+    "provider",
+  );
+  expect(
+    unspecified.warnings.some(
+      (w) => w.message.includes("no timezone") && w.message.includes("confirm"),
+    ),
+  ).toBe(true);
+});

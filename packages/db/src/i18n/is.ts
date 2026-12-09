@@ -2,6 +2,12 @@ import type { TranslationData } from "../types";
 
 const is: TranslationData = {
   ui: {
+    classificationIncomplete: "Flokkun ófullnægjandi",
+    unclassified: "óflokkað",
+    knownFlaggedIncomplete: "Þekkt merkt gildi; flokkun ófullnægjandi",
+    flaggedResults: "Merktar niðurstöður",
+    rangeClassificationUnavailable: "Flokkun miðað við viðmið ekki tiltæk",
+
     appName: "OpenMarkers",
     subtitle: "Rannsóknagagnaskrá",
     viewAll: "Skoða allt",

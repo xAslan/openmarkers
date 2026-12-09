@@ -8,16 +8,17 @@
 - Disable public access, telemetry, cloud extraction and billing in local mode.
 - Backup/restore and development instructions; tests, build, visual verification.
 
-## Phase 2 — Historical imports (implemented; source verification pending)
+## Phase 2 — Historical imports (implemented; verification tracked per source)
 
 - Preview history arrays, provider result objects, CSV and native OpenMarkers JSON before applying.
 - Preserve reported values, units, dates and laboratory reference ranges.
 - Detect unmatched biomarkers, ambiguous aliases, duplicates and conflicts.
 - Idempotent transactional apply with provenance; synthetic automated tests.
-- Source files received and inspected: 254 historical rows, 51 names, seven dates.
+- Provider observation imports preserve source codes/identifiers and source-specific measurements.
 - Offline ZIP inspected without execution: useful filtering, manual corrections, and print concepts; preserve actual upstream UI instead of applying standalone HTML patch.
 - Historical data imported locally; exact source-row preservation and duplicate replay verified.
-- Clinical source verification against original laboratory reports remains outstanding.
+- Supplied-report comparisons recorded without changing source values; unresolved unit mismatches remain explicit.
+- Source comparisons are not clinical validation; unprovided original reports remain unverified.
 
 ## Phase 3 — Clinical usability (planned)
 

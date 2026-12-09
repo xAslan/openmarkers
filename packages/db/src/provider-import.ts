@@ -64,21 +64,36 @@ export function providerRows(input: unknown): ImportRow[] {
     row.sourceRecordId =
       record.sourceRecordId == null ? undefined : String(record.sourceRecordId);
     row.source = record.source;
-    // Preserve the recorded local collection date; never shift it through UTC.
+    // Keep the literal date component; timezone and collection-date uncertainty are explicit below.
     row.date = record.effective.slice(0, 10);
     if (
       !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(record.effective) ||
       !Number.isFinite(Date.parse(record.effective))
     )
       row.parsingErrors!.push("Invalid provider effective date/date-time");
-    if (record.effective.length > 10)
+    if (record.effective.length > 10) {
       row.parsingWarnings!.push(
-        "Collection date taken from the recorded date-time; the full timestamp is preserved in the original source",
+        /Z$/i.test(record.effective)
+          ? "Source timestamp is UTC; the local collection timezone is unknown. Confirm the displayed UTC date against the report. The full timestamp is preserved; no local timezone is assumed."
+          : /[+-]\d{2}:\d{2}$/.test(record.effective)
+            ? "Date taken from the supplied timestamp offset; confirm it is the laboratory collection date. The full timestamp is preserved."
+            : "Source timestamp has no timezone; confirm the collection date and timezone against the report. No timezone is assumed; the full timestamp is preserved.",
       );
+    }
     const reported = String(record.value).trim();
+    const ratioOrTiter = new RegExp(
+      `^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)\\s*[:/]`,
+    ).test(reported);
+    if (ratioOrTiter) {
+      row.value = reported;
+      row.parsingWarnings!.push(
+        "Ratio/titer text retained in full; no scalar numeric interpretation has been made",
+      );
+      return row;
+    }
     const numeric = reported.match(
       new RegExp(
-        `^((?:<=|>=|<|>|≤|≥)?\\s*${NUMBER})(?:\\s+(.+)|([^\\d\\s.,+-].*))?$`,
+        `^((?:<=|>=|<|>|≤|≥)?\\s*${NUMBER})(?:\\s+(.+)|([A-Za-zµμ%{\\[#×].*))?$`,
       ),
     );
     if (numeric) {

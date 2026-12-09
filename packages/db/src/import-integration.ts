@@ -13,6 +13,7 @@ import {
   syncBiomarkers,
   exportProfileData,
   getProfileData,
+  getPublicProfileByHandle,
   addResult,
   updateResult,
   batchAddResults,
@@ -334,13 +335,94 @@ try {
     "a conflicting manual batch must leave every original field untouched",
   );
   const target = afterBatch.find((r) => r.date === "2024-04-01")!;
+  const originalSource = JSON.parse(target.sourceRecord!);
+  originalSource.verification = {
+    status: "matched-report",
+    sourceName: "synthetic-report.json",
+    note: "Synthetic matching check",
+  };
+  const verifiedSource = JSON.stringify(originalSource);
+  await db
+    .update(results)
+    .set({ sourceRecord: verifiedSource })
+    .where(eq(results.id, target.id));
+  await updateResult(userId, target.id, {
+    date: target.date,
+    value: target.value,
+    unit: target.unit,
+  });
+  const [noOp] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, target.id));
+  assert.equal(
+    noOp.sourceRecord,
+    verifiedSource,
+    "no-op edits must preserve verification exactly",
+  );
+  await updateResult(userId, target.id, { date: "2030-04-02" });
+  const [dateEdited] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, target.id));
+  const dateSource = JSON.parse(dateEdited.sourceRecord!);
+  assert.deepEqual(dateSource.original, originalSource.original);
+  assert.equal(dateSource.referenceRange, "See note");
+  assert.equal(dateSource.laboratory, "Synthetic lab");
+  assert.equal(dateSource.method, "Synthetic method");
+  assert.equal(dateSource.verification, undefined);
+  assert.deepEqual(
+    dateSource.manualEdits[0].previousVerification,
+    originalSource.verification,
+  );
   await updateResult(userId, target.id, { value: "601" });
   const [edited] = await db
     .select()
     .from(results)
     .where(eq(results.id, target.id));
-  assert.equal(edited.sourceRecord, null);
+  const editedSource = JSON.parse(edited.sourceRecord!);
+  assert.equal(editedSource.value, "500");
+  assert.equal(edited.value, "601");
+  assert.equal(editedSource.referenceRange, "See note");
+  assert.equal(editedSource.manualEdits.length, 2);
+  assert.equal(editedSource.verification, undefined);
   assert.equal(edited.unit, "ng/dL");
+  const editedDisplay = (await getProfileData(profile.id, userId))!.categories
+    .flatMap((c) => c.biomarkers)
+    .find((b) => b.id === "S-TESTO")!
+    .results.find((r) => r.id === target.id)!;
+  assert.equal(
+    editedDisplay.outOfRange,
+    undefined,
+    "an unparsed lab range must remain unknown after editing",
+  );
+  const bounded = afterBatch.find(
+    (r) => r.date === "2024-01-01" && r.biomarkerId === "S-TESTO",
+  )!;
+  await updateResult(userId, bounded.id, {
+    value: "5000",
+    unit: "pg/mL",
+    ref_min: 200,
+    ref_max: 1000,
+  });
+  const [convertedEdit] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, bounded.id));
+  assert.equal(convertedEdit.refMin, 2000);
+  assert.equal(convertedEdit.refMax, 10000);
+  assert.equal(JSON.parse(convertedEdit.sourceRecord!).unit, "ng/dL");
+  await updateResult(userId, bounded.id, { unit: "unknown-unit" });
+  const [incompatibleEdit] = await db
+    .select()
+    .from(results)
+    .where(eq(results.id, bounded.id));
+  assert.equal(incompatibleEdit.refMin, null);
+  assert.equal(incompatibleEdit.refMax, null);
+  assert.equal(
+    JSON.parse(incompatibleEdit.sourceRecord!).manualEdit.rangeStatus,
+    "unavailable",
+  );
   assert.equal(
     (
       await db
@@ -512,6 +594,34 @@ try {
   });
   assert.equal(providerNative.errors.length, 0);
   assert.equal(providerNative.duplicateCount, 2);
+  // Hosted public projection must never expose private source or audit payloads.
+  const publicHandle = `synthetic-${crypto.randomUUID()}`;
+  await db
+    .update(profiles)
+    .set({ isPublic: true, publicHandle })
+    .where(eq(profiles.id, providerProfile.id));
+  const publicProfile = await getPublicProfileByHandle(publicHandle);
+  assert(publicProfile);
+  const publicJson = JSON.stringify(publicProfile);
+  for (const privateField of [
+    "sourceRecord",
+    "reportedValue",
+    "reportedUnit",
+    "importDocuments",
+    "synthetic-observation-1",
+  ])
+    assert(
+      !publicJson.includes(privateField),
+      `public profile leaked ${privateField}`,
+    );
+  const privateExport = JSON.stringify(
+    await exportProfileData(providerProfile.id, userId),
+  );
+  assert(
+    privateExport.includes("sourceRecord") &&
+      privateExport.includes("synthetic-observation-1"),
+    "private exports must retain full provenance",
+  );
   console.log(
     "Import integration passed: preview, ownership, stale preview, apply, duplicate replay, atomic conflicts, thresholds, source audit, raw export, null-unit preference, provenance roundtrip, document conflicts, manual overwrite refusal, explicit-edit provenance.",
   );

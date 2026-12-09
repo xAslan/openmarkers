@@ -4,6 +4,8 @@ import { isOutOfRange, analyzeTrend } from "./analytics";
 import { calculatePhenoAge, getMissingPhenoAgeMarkers } from "./bioage";
 import { db } from "./db";
 import { enrichUserData } from "./enrich";
+import { publicProfileView } from "./public-profile";
+import { prepareMeasurementEdit } from "./result-edit";
 import { resultReference } from "./result-reference";
 import {
   profiles,
@@ -384,36 +386,37 @@ export async function updateResult(
     unit: string | null;
   }>,
 ): Promise<DbResult | undefined> {
-  const [existing] = await db
-    .select({ result: results, profile: profiles })
-    .from(results)
-    .innerJoin(profiles, eq(results.profileId, profiles.id))
-    .where(and(eq(results.id, id), eq(profiles.authUserId, authUserId)))
-    .limit(1);
-  if (!existing) return undefined;
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ result: results, profile: profiles })
+      .from(results)
+      .innerJoin(profiles, eq(results.profileId, profiles.id))
+      .where(and(eq(results.id, id), eq(profiles.authUserId, authUserId)))
+      .limit(1)
+      .for("update");
+    if (!existing) return undefined;
 
-  const updates: Record<string, unknown> = {};
-  if (data.date !== undefined) updates.date = data.date;
-  if (data.value !== undefined) updates.value = String(data.value);
-  if (data.ref_min !== undefined) updates.refMin = data.ref_min;
-  if (data.ref_max !== undefined) updates.refMax = data.ref_max;
-  if (data.unit !== undefined) updates.unit = data.unit;
+    const [marker] = await tx
+      .select()
+      .from(biomarkers)
+      .where(eq(biomarkers.id, existing.result.biomarkerId))
+      .limit(1);
+    if (!marker) throw new Error("Biomarker not found");
+    const updates = prepareMeasurementEdit(existing.result, data, marker);
+    if (Object.keys(updates).length === 0) return toResult(existing.result);
 
-  if (Object.keys(updates).length === 0) return toResult(existing.result);
-  // A deliberate manual edit supersedes the extracted record. Original documents remain audited.
-  updates.sourceRecord = null;
-
-  const [row] = await db
-    .update(results)
-    .set(updates)
-    .where(
-      and(
-        eq(results.id, id),
-        sql`${results.profileId} IN (SELECT ${profiles.id} FROM ${profiles} WHERE ${profiles.authUserId} = ${authUserId})`,
-      ),
-    )
-    .returning();
-  return row ? toResult(row) : undefined;
+    const [row] = await tx
+      .update(results)
+      .set(updates)
+      .where(
+        and(
+          eq(results.id, id),
+          sql`${results.profileId} IN (SELECT ${profiles.id} FROM ${profiles} WHERE ${profiles.authUserId} = ${authUserId})`,
+        ),
+      )
+      .returning();
+    return row ? toResult(row) : undefined;
+  });
 }
 
 export async function deleteResult(
@@ -862,7 +865,7 @@ export async function getPublicProfileByHandle(
     .limit(1);
   if (!profile) return undefined;
 
-  return assembleProfileData(profile.id, profile);
+  return publicProfileView(await assembleProfileData(profile.id, profile));
 }
 
 async function assembleProfileData(

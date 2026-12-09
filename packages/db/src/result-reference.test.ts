@@ -72,3 +72,25 @@ test("enrichment, snapshots and trend interpretation use the same laboratory ran
   expect(snapshot[1].refMin).toBeUndefined();
   expect(snapshot[1].refMax).toBeUndefined();
 });
+
+test("explicitly cleared or incompatible edited ranges never revert to registry bounds", () => {
+  for (const rangeStatus of ["replaced", "unavailable"] as const) {
+    const reference = resultReference(
+      {
+        sourceRecord: {
+          referenceRange: "",
+          manualEdit: {
+            changedAt: "2030-01-01T00:00:00Z",
+            fields: ["unit"],
+            rangeStatus,
+            rangeUnit: "unknown",
+          },
+        },
+      },
+      10,
+      20,
+    );
+    expect(reference.refMin).toBeUndefined();
+    expect(reference.refMax).toBeUndefined();
+  }
+});

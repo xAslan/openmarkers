@@ -83,7 +83,9 @@ AGE_RECIPIENT=age1... sh scripts/self-hosting/backup.sh
 ```
 
 The script stops the app while taking a consistent database and private-file backup,
-then restarts it. The encrypted archive goes to the private backups directory. Keep
+then restarts it. Files placed under the app private directory (including its
+`source/` subdirectory) are included; source files kept elsewhere must be copied there
+or backed up separately. The encrypted archive goes to the private backups directory. Keep
 an offline copy and the matching identity. Temporary plaintext exists only in the
 private backup directory during the operation. PostgreSQL storage itself is not
 application-encrypted; use operating-system disk encryption for data at rest.
@@ -101,15 +103,19 @@ Docker pulls Bun, Alpine and PostgreSQL images; dependency installation download
 packages. These operations do not require health data. Build telemetry is disabled.
 Local mode disables hosted authentication, billing, cloud AI extraction, analytics
 and public-profile endpoints. Hosted SDK packages remain for upstream compatibility.
-MCP is disabled without an explicitly configured token; enabled local MCP is read-only.
+Local MCP is disabled without an explicitly configured token. This milestone exposes
+read-only MCP tools in both local and hosted modes; reviewed MCP mutations remain
+roadmap work.
 Remote sharing is not enabled. Existing links to upstream documentation/GitHub open
 only on user action. Never upload lab reports to public issue trackers.
 
 ## Licensing and current limitations
 
 No top-level LICENSE exists at the inspected upstream revision. No new upstream
-license has been inferred. The requested original reports and historical dataset
-are needed before claiming clinical source validation or complete historical import.
+license has been inferred. Report-match status confirms transcription against a
+supplied document; it does not establish clinical validation or resolve disputed
+source units. Converted numbers retain eight significant digits to avoid destructive
+rounding; original reported strings remain available alongside them.
 See ROADMAP.md for unfinished features; the roadmap is not a completion claim.
 
 ## Verification scope

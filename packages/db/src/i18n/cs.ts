@@ -2,6 +2,12 @@ import type { TranslationData } from "../types";
 
 const cs: TranslationData = {
   ui: {
+    classificationIncomplete: "Klasifikace není úplná",
+    unclassified: "neklasifikováno",
+    knownFlaggedIncomplete: "Známé označené výsledky; klasifikace není úplná",
+    flaggedResults: "Označené výsledky",
+    rangeClassificationUnavailable: "Klasifikace podle rozmezí není dostupná",
+
     appName: "OpenMarkers",
     subtitle: "Sledování laboratorních výsledků",
     viewAll: "Zobrazit vše",

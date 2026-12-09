@@ -4,9 +4,10 @@ import {
   getAllDates,
   getRelevantCorrelations,
 } from "./analytics";
+import { resultReference } from "./result-reference";
 import { calculatePhenoAge } from "./bioage";
 import { LANGS } from "./i18n";
-import type { UserData, I18n, Lang } from "./types";
+import type { UserData, I18n, Lang, Biomarker, BiomarkerResult } from "./types";
 import { Sex } from "./types";
 
 function fmtVal(v: number | string | null | undefined): string {
@@ -18,6 +19,21 @@ function fmtVal(v: number | string | null | undefined): string {
 
 function pushNote(lines: string[], bio: { note?: string }) {
   if (bio.note) lines.push(`  Note: ${bio.note}`);
+}
+
+function promptRange(bio: Biomarker, result: BiomarkerResult) {
+  const bounds = resultReference(result, bio.refMin, bio.refMax);
+  const classifiable = typeof result.value === "number" && Number.isFinite(result.value) && (bounds.refMin != null || bounds.refMax != null);
+  const numeric = [bounds.refMin != null ? `min: ${bounds.refMin}` : "", bounds.refMax != null ? `max: ${bounds.refMax}` : ""].filter(Boolean).join(", ");
+  const original = result.sourceRecord?.referenceRange?.trim();
+  const supplied = result.refMin != null || result.refMax != null || !!original;
+  return {
+    ...bounds,
+    classifiable,
+    status: classifiable ? (isOutOfRange(result.value, bounds.refMin, bounds.refMax) ? "OUT OF RANGE" : "in range") : "UNCLASSIFIED",
+    text: numeric ? `${supplied ? "laboratory" : "registry fallback"} range: ${numeric} ${bio.unit || ""}` : "no applicable numeric range",
+    original,
+  };
 }
 
 function age(dob: string): number {
@@ -56,6 +72,7 @@ export function buildPrompt(
   );
   lines.push("- Potential concerns or patterns worth discussing with a doctor");
   lines.push("- Positive findings (what looks good)");
+  lines.push("Treat UNCLASSIFIED results as unknown, not normal. Do not substitute registry ranges for missing bounds in a supplied laboratory range. Do not numerically interpret quarantined/disputed units or infer causation from correlations.");
   lines.push("");
 
   lines.push("## Patient Profile");
@@ -76,8 +93,10 @@ export function buildPrompt(
     for (const bio of cat.biomarkers) {
       const latest = bio.results[bio.results.length - 1];
       if (!latest || typeof latest.value !== "number") continue;
-      const out = isOutOfRange(latest.value, bio.refMin, bio.refMax);
-      const trend = analyzeTrend(bio.results, bio.refMin, bio.refMax);
+      const range = promptRange(bio, latest);
+      if (!range.classifiable) continue;
+      const out = range.status === "OUT OF RANGE";
+      const trend = analyzeTrend(bio.results, range.refMin, range.refMax);
       if (out) {
         outOfRange.push({ bio, latest, trend, catId: cat.id });
       } else if (trend?.trendWarning) {
@@ -89,12 +108,7 @@ export function buildPrompt(
   if (outOfRange.length > 0) {
     lines.push("## \u26a0 Out-of-Range Values");
     for (const { bio, latest, trend } of outOfRange) {
-      const ref = [
-        bio.refMin != null ? `min: ${bio.refMin}` : null,
-        bio.refMax != null ? `max: ${bio.refMax}` : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
+      const ref = promptRange(bio, latest).text;
       let trendStr = "";
       if (trend) {
         trendStr = ` | ${trend.direction} ${trend.rateChange > 0 ? "+" : ""}${trend.rateChange.toFixed(1)}% since last`;
@@ -114,12 +128,7 @@ export function buildPrompt(
       "## \u26a1 Approaching Limits (in range but trending toward boundary)",
     );
     for (const { bio, latest, trend } of warnings) {
-      const ref = [
-        bio.refMin != null ? `min: ${bio.refMin}` : null,
-        bio.refMax != null ? `max: ${bio.refMax}` : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
+      const ref = promptRange(bio, latest).text;
       lines.push(
         `- **${tBio(bio.id, "name")}** (${bio.id}): ${fmtVal(latest.value)} ${bio.unit || ""} [ref: ${ref}] | trending ${trend!.direction}`,
       );
@@ -133,34 +142,16 @@ export function buildPrompt(
   for (const cat of categories) {
     lines.push(`### ${tCat(cat.id, "name")}`);
     for (const bio of cat.biomarkers) {
-      const numResults = bio.results.filter((r) => typeof r.value === "number");
-      const qualResults = bio.results.filter(
-        (r) => typeof r.value === "string",
-      );
-      const ref = [
-        bio.refMin != null ? bio.refMin : null,
-        bio.refMax != null ? bio.refMax : null,
-      ].filter((v): v is number => v !== null);
-      const refStr = ref.length > 0 ? ` [ref: ${ref.join("\u2013")}]` : "";
-
-      if (numResults.length > 0) {
-        const history = numResults
-          .map((r) => `${r.date}: ${fmtVal(r.value)}`)
-          .join(", ");
-        const latest = numResults[numResults.length - 1];
-        const out = isOutOfRange(latest.value, bio.refMin, bio.refMax);
-        const flag = out ? " \u26a0" : "";
-        lines.push(
-          `- ${tBio(bio.id, "name")} (${bio.id})${bio.unit ? ` [${bio.unit}]` : ""}${refStr}${flag}: ${history}`,
-        );
-        pushNote(lines, bio);
-      } else if (qualResults.length > 0) {
-        const history = qualResults
-          .map((r) => `${r.date}: ${r.value}`)
-          .join(", ");
-        lines.push(`- ${tBio(bio.id, "name")} (${bio.id}): ${history}`);
-        pushNote(lines, bio);
+      lines.push(`- ${tBio(bio.id, "name")} (${bio.id}):`);
+      for (const result of bio.results) {
+        const range = promptRange(bio, result);
+        const valueUnit = typeof result.value === "number" ? bio.unit : result.reportedUnit ?? bio.unit;
+        lines.push(`  - ${result.date}: ${fmtVal(result.value)} ${valueUnit || ""} [${range.status}; ${range.text}]`);
+        if (result.reportedValue != null) lines.push(`    Reported: ${result.reportedValue} ${result.reportedUnit || ""}`);
+        if (range.original) lines.push(`    Originally supplied laboratory range: ${range.original} ${result.sourceRecord?.unit ?? result.reportedUnit ?? ""}`);
+        if (result.sourceRecord?.manualEdit) lines.push(`    Manually edited: ${result.sourceRecord.manualEdit.fields.join(", ")}; current range status: ${result.sourceRecord.manualEdit.rangeStatus}. Original extraction: ${result.sourceRecord.value ?? "not supplied"} ${result.sourceRecord.unit ?? ""}. Not verified against the supplied report after editing.`);
       }
+      pushNote(lines, bio);
     }
     lines.push("");
   }

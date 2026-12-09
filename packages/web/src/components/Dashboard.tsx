@@ -324,7 +324,7 @@ export default function Dashboard({
                           {outCount} {t("flagged")}
                         </Badge>
                       ) : !summary.complete ? (
-                        <Badge variant="secondary" title="Classification incomplete">—</Badge>
+                        <Badge variant="secondary" title={t("classificationIncomplete")} aria-label={t("classificationIncomplete")}>—</Badge>
                       ) : (
                         <Badge variant="success">{t("allOk")}</Badge>
                       )}
@@ -333,7 +333,7 @@ export default function Dashboard({
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {total} {total !== 1 ? t("biomarkers") : t("biomarker")}
                   </p>
-                  {!summary.complete && <p className="text-xs text-muted-foreground mt-1">Classification incomplete · {summary.unknownCount} unclassified</p>}
+                  {!summary.complete && <p className="text-xs text-muted-foreground mt-1">{t("classificationIncomplete")} · {summary.unknownCount} {t("unclassified")}</p>}
                 </div>
               </div>
             </div>
@@ -369,12 +369,12 @@ export default function Dashboard({
                         {outCount} {t("flagged")}
                       </Badge>
                     ) : !summary.complete ? (
-                      <Badge variant="secondary" title="Classification incomplete">—</Badge>
+                      <Badge variant="secondary" title={t("classificationIncomplete")} aria-label={t("classificationIncomplete")}>—</Badge>
                     ) : (
                       <Badge variant="success">{t("allOk")}</Badge>
                     )}
                   </div>
-                  {!summary.complete && <p className="text-xs text-muted-foreground mb-2">Classification incomplete · {summary.unknownCount} unclassified</p>}
+                  {!summary.complete && <p className="text-xs text-muted-foreground mb-2">{t("classificationIncomplete")} · {summary.unknownCount} {t("unclassified")}</p>}
                   <div className="space-y-1.5">
                     {bios.map((bio) => {
                       const latest = bio.results[bio.results.length - 1];
