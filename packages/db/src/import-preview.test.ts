@@ -56,7 +56,7 @@ describe("reviewed laboratory import", () => {
   });
   test("CSV retains laboratory and method", () => {
     const p = previewImport(
-      "biomarker,unit,date,value,reference range,laboratory,method\nTestosterone,ng/dL,2030-01-15,600,250 - 1100,Lab A,LC-MS",
+      "biomarker,unit,date,value,reference range,laboratory,method\nTestosterone,ng/dL,2030-01-15,517,250 - 1100,Lab A,LC-MS",
       "csv",
     );
     expect(p.errors).toEqual([]);
@@ -176,4 +176,28 @@ test("native nonfinite values and overflowing numeric strings are rejected", () 
       "history",
     ).errors[0].message,
   ).toContain("finite");
+});
+
+test("long accepted reported values survive native export/import validation", () => {
+  const value = "Qualitative observation ".repeat(15);
+  const preview = previewImport(
+    {
+      user: { name: "Synthetic" },
+      categories: [
+        {
+          id: "endocrinology",
+          biomarkers: [
+            {
+              id: "S-TESTO",
+              unit: "ng/dL",
+              results: [{ date: "2024-01-01", value }],
+            },
+          ],
+        },
+      ],
+    },
+    "native",
+  );
+  expect(preview.errors).toEqual([]);
+  expect(preview.rows[0].value).toBe(value);
 });

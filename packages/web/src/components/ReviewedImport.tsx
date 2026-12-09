@@ -1,6 +1,7 @@
 import type { ImportPreview } from "@openmarkers/db/src/import-preview";
 import { useEffect, useState } from "react";
 
+import { parseImportFile, type ImportFileFormat } from "../lib/import-file";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
@@ -12,7 +13,7 @@ type Preview = ImportPreview & {
 };
 type Payload = {
   profileId: number;
-  format: "history" | "csv" | "native";
+  format: ImportFileFormat;
   input: unknown;
   sourceName: string;
   mappings: Record<string, string>;
@@ -50,11 +51,10 @@ export default function ReviewedImport({
       if (file.size > 10 * 1024 * 1024)
         throw new Error("Maximum file size is 10 MB");
       const text = await file.text();
-      const csv = file.name.toLowerCase().endsWith(".csv");
-      const input = csv ? text : JSON.parse(text);
+      const { format, input } = parseImportFile(text, file.name);
       const next: Payload = {
         profileId,
-        format: csv ? "csv" : Array.isArray(input) ? "history" : "native",
+        format,
         input,
         sourceName: file.name,
         mappings: {},
@@ -111,8 +111,8 @@ export default function ReviewedImport({
       <div>
         <h2 className="font-semibold">Import laboratory history</h2>
         <p className="text-sm text-muted-foreground">
-          Choose history JSON, OpenMarkers JSON, or CSV. Review every result
-          before saving. Files stay on this server.
+          Choose history JSON, provider JSON, OpenMarkers JSON, or CSV. Review
+          every result before saving. Files stay on this server.
         </p>
       </div>
       <Input

@@ -1621,6 +1621,306 @@
       "is": "Tiltæk járnbindingargeta transferríns. Hækkuð við járnskort."
     }
   },
+  "P-AA-EPA": {
+    "name": {
+      "en": "AA/EPA ratio"
+    }
+  },
+  "P-AA-TOTAL": {
+    "name": {
+      "en": "AA/Total Fatty Acids"
+    }
+  },
+  "P-ABO": {
+    "name": {
+      "en": "Blood type (ABO)"
+    }
+  },
+  "P-ALBUMIN-GLOBULIN": {
+    "name": {
+      "en": "Albumin/globulin ratio"
+    }
+  },
+  "P-ANA": {
+    "name": {
+      "en": "ANA"
+    }
+  },
+  "P-ANION-GAP": {
+    "name": {
+      "en": "Anion Gap"
+    }
+  },
+  "P-BILIRUBIN": {
+    "name": {
+      "en": "Bilirubin"
+    }
+  },
+  "P-BIOLOGICAL-AGE": {
+    "name": {
+      "en": "Biological Age"
+    }
+  },
+  "P-BLOOD-GLUCOSE": {
+    "name": {
+      "en": "Blood glucose"
+    }
+  },
+  "P-BORRELIA-AB": {
+    "name": {
+      "en": "Borrelia (Lyme Disease) Screen, Total AB"
+    }
+  },
+  "P-BUN-CREATININE-RATIO": {
+    "name": {
+      "en": "BUN/Creatinine Ratio"
+    }
+  },
+  "P-BUN": {
+    "name": {
+      "en": "Blood urea nitrogen (BUN)"
+    }
+  },
+  "P-CARBON-DIOXIDE": {
+    "name": {
+      "en": "Carbon dioxide"
+    }
+  },
+  "P-CHOL-HDL-RATIO": {
+    "name": {
+      "en": "Total cholesterol/HDL ratio"
+    }
+  },
+  "P-DHA": {
+    "name": {
+      "en": "DHA %"
+    }
+  },
+  "P-DPA": {
+    "name": {
+      "en": "DPA %"
+    }
+  },
+  "P-EGFR-REPORTED": {
+    "name": {
+      "en": "eGFR (reported mL/min/1.73)"
+    }
+  },
+  "P-EGFR": {
+    "name": {
+      "en": "eGFR"
+    }
+  },
+  "P-EPA": {
+    "name": {
+      "en": "EPA %"
+    }
+  },
+  "P-GLOBULIN": {
+    "name": {
+      "en": "Globulin"
+    }
+  },
+  "P-HCV-AB": {
+    "name": {
+      "en": "Hepatitis C antibody"
+    }
+  },
+  "P-HDLP-LARGE": {
+    "name": {
+      "en": "HDL-P large"
+    }
+  },
+  "P-HYALINE-CASTS": {
+    "name": {
+      "en": "Hyaline casts"
+    }
+  },
+  "P-IGF1-Z-SCORE": {
+    "name": {
+      "en": "IGF-1 Z Score"
+    }
+  },
+  "P-IMMATURE-GRANULOCYTES-ABS": {
+    "name": {
+      "en": "Immature granulocytes absolute"
+    }
+  },
+  "P-IMMATURE-GRANULOCYTES": {
+    "name": {
+      "en": "Immature granulocytes %"
+    }
+  },
+  "P-INSULIN": {
+    "name": {
+      "en": "Insulin"
+    }
+  },
+  "P-LDL-PATTERN": {
+    "name": {
+      "en": "LDL pattern (A/B)"
+    }
+  },
+  "P-LDL-PEAK-SIZE": {
+    "name": {
+      "en": "LDL peak size"
+    }
+  },
+  "P-LDLP-MEDIUM": {
+    "name": {
+      "en": "LDL-P medium"
+    }
+  },
+  "P-LDLP-SMALL": {
+    "name": {
+      "en": "LDL-P small"
+    }
+  },
+  "P-LEAD": {
+    "name": {
+      "en": "Lead"
+    }
+  },
+  "P-LEPTIN": {
+    "name": {
+      "en": "Leptin"
+    }
+  },
+  "P-LINOLEIC-ACID": {
+    "name": {
+      "en": "Linoleic acid %"
+    }
+  },
+  "P-LIPASE": {
+    "name": {
+      "en": "Lipase"
+    }
+  },
+  "P-MERCURY": {
+    "name": {
+      "en": "Mercury"
+    }
+  },
+  "P-MMA": {
+    "name": {
+      "en": "Methylmalonic acid (MMA)"
+    }
+  },
+  "P-NRBC": {
+    "name": {
+      "en": "NRBC %"
+    }
+  },
+  "P-OMEGA3-90908": {
+    "name": {
+      "en": "Omega-3 % (provider code 90908-5)"
+    }
+  },
+  "P-OMEGA3-90911": {
+    "name": {
+      "en": "Omega-3 % (provider code 90911-9)"
+    }
+  },
+  "P-OMEGA3": {
+    "name": {
+      "en": "Omega-3 %"
+    }
+  },
+  "P-OMEGA6-3": {
+    "name": {
+      "en": "Omega-6:3 ratio"
+    }
+  },
+  "P-OMEGA6-TOTAL": {
+    "name": {
+      "en": "Omega-6 Total %"
+    }
+  },
+  "P-PROLACTIN-MASS": {
+    "name": {
+      "en": "Prolactin mass concentration"
+    }
+  },
+  "P-PROTEIN": {
+    "name": {
+      "en": "Protein"
+    }
+  },
+  "P-PSA-FREE-PERCENT": {
+    "name": {
+      "en": "PSA, Free %"
+    }
+  },
+  "P-PSA-FREE": {
+    "name": {
+      "en": "PSA, Free"
+    }
+  },
+  "P-RH": {
+    "name": {
+      "en": "Blood type (Rh)"
+    }
+  },
+  "P-RHEUMATOID-FACTOR": {
+    "name": {
+      "en": "Rheumatoid factor"
+    }
+  },
+  "P-TESTOSTERONE-BIOAVAILABLE-IA": {
+    "name": {
+      "en": "Bioavailable Testosterone by Immunoassay"
+    }
+  },
+  "P-URINE-ALBUMIN": {
+    "name": {
+      "en": "Albumin, Urine"
+    }
+  },
+  "P-URINE-APPEARANCE": {
+    "name": {
+      "en": "Urine appearance"
+    }
+  },
+  "P-URINE-BACTERIA": {
+    "name": {
+      "en": "Bacteria, Urine"
+    }
+  },
+  "P-URINE-COLOR": {
+    "name": {
+      "en": "Urine color"
+    }
+  },
+  "P-URINE-HEMOGLOBIN": {
+    "name": {
+      "en": "Hemoglobin, Urine"
+    }
+  },
+  "P-URINE-RBC": {
+    "name": {
+      "en": "Red blood cells, Urine"
+    }
+  },
+  "P-URINE-SQUAMOUS-CELLS": {
+    "name": {
+      "en": "Squamous epithelial cells, Urine"
+    }
+  },
+  "P-URINE-WBC": {
+    "name": {
+      "en": "White blood cells, Urine"
+    }
+  },
+  "P-VITAMIN-D3": {
+    "name": {
+      "en": "Vitamin D3"
+    }
+  },
+  "P-ZINC": {
+    "name": {
+      "en": "Zinc"
+    }
+  },
   "SL-AHI": {
     "name": {
       "en": "Apnea-Hypopnea Index (AHI)",

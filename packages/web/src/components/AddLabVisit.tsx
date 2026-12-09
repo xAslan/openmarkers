@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 
 import { track, Event } from "../lib/analytics.ts";
 import { api } from "../lib/api.ts";
+import { resultValuePayload } from "../lib/result-entry";
 import { errorMessage } from "../lib/utils.ts";
 import type { I18n } from "../types.ts";
 
@@ -113,11 +114,8 @@ export default function AddLabVisit({
         .filter(([, v]) => v.trim() !== "")
         .map(([biomarker_id, v]) => {
           const bio = catalog.find((b) => b.id === biomarker_id);
-          const isQual = bio?.type === "qualitative";
-          return {
-            biomarker_id,
-            value: isQual ? v : Number(v),
-          };
+          if (!bio) throw new Error("Unknown biomarker in this lab visit.");
+          return { biomarker_id, ...resultValuePayload(v, bio.unit) };
         });
       await api.batchResults({ profile_id: profileId, date, entries });
       track(Event.LabVisitAdded, { results: entries.length });
@@ -262,7 +260,7 @@ function BiomarkerRow({
           {biomarker.unit || ""}
         </span>
         <Input
-          type={isQual ? "text" : "number"}
+          type="text"
           step="any"
           value={value}
           onChange={(e) => onChange(e.target.value)}

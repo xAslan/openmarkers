@@ -27,7 +27,8 @@ tar -C "$WORK" -xf "$WORK/backup.tar" database.dump private.tar.gz
 tar -tzf "$WORK/private.tar.gz" >/dev/null
 docker compose stop app
 STOPPED=yes
-docker compose up -d --wait db storage-init
+docker compose up -d --wait db
+docker compose run --rm --no-deps storage-init
 # Recreate instead of --clean: newer schema objects must not survive an older backup.
 docker compose exec -T db dropdb -U openmarkers --force --if-exists openmarkers
 docker compose exec -T db createdb -U openmarkers openmarkers

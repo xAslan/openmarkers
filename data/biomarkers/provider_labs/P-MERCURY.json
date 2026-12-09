@@ -1,0 +1,9 @@
+{
+  "id": "P-MERCURY",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Mercury"
+  },
+  "unit": "ug/L"
+}

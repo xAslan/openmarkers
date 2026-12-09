@@ -1,0 +1,9 @@
+{
+  "id": "P-BILIRUBIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Bilirubin"
+  },
+  "unit": "mg/dL"
+}

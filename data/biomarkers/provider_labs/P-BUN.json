@@ -1,0 +1,9 @@
+{
+  "id": "P-BUN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Blood urea nitrogen (BUN)"
+  },
+  "unit": "mg/dL"
+}

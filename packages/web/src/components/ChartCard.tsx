@@ -29,6 +29,8 @@ import {
 import { cn } from "@/lib/utils";
 
 import { chartReference, referenceForResult } from "../lib/chart-reference";
+import { numericRangeStatus } from "../lib/chart-status";
+import { reportMatchSummary } from "../lib/report-match";
 import type { Biomarker, I18n, TrendResult } from "../types.ts";
 import ResultEditor from "./ResultEditor.tsx";
 
@@ -67,7 +69,7 @@ function CustomTooltip({ active, payload, biomarker, t }: CustomTooltipProps) {
   const point = payload[0].payload;
   const { date, value } = point;
   const reference = referenceForResult(biomarker, point);
-  const out = point.outOfRange ?? false;
+  const out = numericRangeStatus(point.value, point.outOfRange);
   const formatted = String(value);
 
   return (
@@ -76,7 +78,7 @@ function CustomTooltip({ active, payload, biomarker, t }: CustomTooltipProps) {
       <p className="mt-1">
         {formatted}
         {biomarker.unit ? ` ${biomarker.unit}` : ""}
-        {(reference.min != null || reference.max != null) && (
+        {out != null && (reference.min != null || reference.max != null) && (
           <span
             className={
               out ? " text-destructive" : " text-green-600 dark:text-green-400"
@@ -110,14 +112,14 @@ interface CustomDotProps {
 
 function CustomDot({ cx, cy, payload }: CustomDotProps) {
   if (cx == null || cy == null || !payload) return null;
-  const out = payload.outOfRange ?? false;
+  const out = numericRangeStatus(payload.value, payload.outOfRange);
   return (
     <circle
       cx={cx}
       cy={cy}
       r={5}
-      fill={out ? "rgb(220, 38, 38)" : "rgb(22, 163, 74)"}
-      stroke={out ? "rgb(185, 28, 28)" : "rgb(21, 128, 61)"}
+      fill={out == null ? "rgb(107, 114, 128)" : out ? "rgb(220, 38, 38)" : "rgb(22, 163, 74)"}
+      stroke={out == null ? "rgb(75, 85, 99)" : out ? "rgb(185, 28, 28)" : "rgb(21, 128, 61)"}
       strokeWidth={2}
     />
   );
@@ -215,10 +217,11 @@ export default memo(function ChartCard({
   const [clamped, setClamped] = useState(false);
 
   const reference = useMemo(() => chartReference(biomarker), [biomarker]);
+  const reportMatch = reportMatchSummary(biomarker.results);
   const { out, trend, latestStr, data, minVal, maxVal, padding } =
     useMemo(() => {
       const _latest = biomarker.results[biomarker.results.length - 1];
-      const _out = biomarker.latestOutOfRange ?? false;
+      const _out = numericRangeStatus(_latest?.value, _latest?.outOfRange);
       const _trend = biomarker.trend ?? null;
       const _latestStr = _latest
         ? `${typeof _latest.value === "number" ? _latest.value : _latest.value} ${biomarker.unit || ""}`
@@ -262,7 +265,7 @@ export default memo(function ChartCard({
     }
   }, [i18n]);
 
-  const isWarning = trend?.trendWarning && !out;
+  const isWarning = trend?.trendWarning && out === false;
   const cardBorder = out
     ? "border-destructive/40"
     : isWarning
@@ -295,7 +298,9 @@ export default memo(function ChartCard({
       <div className="mb-1">
         <div className="flex items-start gap-1.5">
           <div className="shrink-0 mt-0.5">
-            {out ? (
+            {out == null ? (
+              <Info aria-label="Range classification unavailable" className="w-4 h-4 text-muted-foreground" />
+            ) : out ? (
               <TriangleAlert className="w-4 h-4 text-destructive" />
             ) : isWarning ? (
               <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
@@ -373,16 +378,28 @@ export default memo(function ChartCard({
       )}
       {reference.imported && (
         <div className="mb-3 rounded-md border border-amber-300/50 bg-amber-50/50 p-2 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-300">
-          <p className="font-medium">Source extraction unverified</p>
-          <p>
-            Check imported measurements, units and laboratory ranges against the
-            original reports before using them for care decisions.
+          <p className="font-medium">
+            {reportMatch.allMatched
+              ? "Matched to supplied report"
+              : "Source extraction unverified"}
           </p>
+          <p>
+            {reportMatch.allMatched
+              ? "Compared with the supplied report, which may be a consolidated summary. This does not verify original laboratory reports or clinical interpretation."
+              : "Check imported measurements, units and laboratory ranges against the original reports before using them for care decisions."}
+          </p>
+          {reportMatch.matchedCount > 0 && (
+            <p className="mt-1">
+              {reportMatch.matchedCount} of {reportMatch.totalCount} results
+              matched · {reportMatch.sourceNames.join(", ")}
+            </p>
+          )}
           {reference.tshUnitWarning && (
             <p className="mt-1 font-medium">
-              TSH is reported in µIU/L, which differs by a factor of 1,000 from
-              µIU/mL. The reported unit has been preserved; verify it against
-              the original report.
+              The TSH unit µIU/L is disputed. Original values and units are
+              preserved, but this series is excluded from converted charts and
+              numeric trends until the original laboratory unit is confirmed. A
+              match to a supplied summary does not resolve this discrepancy.
             </p>
           )}
         </div>
@@ -478,8 +495,9 @@ export default memo(function ChartCard({
             Original laboratory results
           </summary>
           <p className="my-2 text-muted-foreground">
-            Reported values and units are preserved below. Imported data
-            requires verification against original reports.
+            Reported values and units are preserved below. A match indicates a
+            comparison with the named supplied report, not medical validation or
+            confirmation of underlying original laboratory reports.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
@@ -489,6 +507,7 @@ export default memo(function ChartCard({
                   <th>Reported value</th>
                   <th>Laboratory range</th>
                   <th>Laboratory / method</th>
+                  <th>Report comparison</th>
                 </tr>
               </thead>
               <tbody>
@@ -504,6 +523,20 @@ export default memo(function ChartCard({
                       {[r.sourceRecord?.laboratory, r.sourceRecord?.method]
                         .filter(Boolean)
                         .join(" / ") || "Not provided"}
+                    </td>
+                    <td>
+                      {r.sourceRecord?.verification?.status ===
+                      "matched-report" ? (
+                        <>
+                          <p>
+                            Matched to supplied report:{" "}
+                            {r.sourceRecord.verification.sourceName}
+                          </p>
+                          <p>{r.sourceRecord.verification.note}</p>
+                        </>
+                      ) : (
+                        "Not matched to a supplied report"
+                      )}
                     </td>
                   </tr>
                 ))}

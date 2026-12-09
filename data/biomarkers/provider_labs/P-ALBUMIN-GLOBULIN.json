@@ -1,0 +1,8 @@
+{
+  "id": "P-ALBUMIN-GLOBULIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Albumin/globulin ratio"
+  }
+}

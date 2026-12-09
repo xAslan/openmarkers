@@ -54,6 +54,14 @@ With Bun 1.3.10 installed locally: `bun install --frozen-lockfile`, `bun run lin
 `bun test packages/db/src/ packages/web/src/`, `bunx tsc --noEmit -p packages/web/tsconfig.client.json`, and `bun run build`. Alternatively use the Bun Docker
 image with a repository bind mount. Do not mix Linux and macOS node_modules.
 
+## Import formats
+
+The local import screen detects history JSON (arrays of five fields), provider JSON
+(arrays of result objects), native OpenMarkers exports (an object with categories),
+and CSV files. Mixed array/object rows are rejected instead of guessing a format.
+Every format goes through the same validation preview and explicit confirmation.
+Keep original files outside the repository and verify extracted values against reports.
+
 ## Migrations and upgrades
 
 Do not use `db:push` on the persistent self-hosted database: it bypasses migration

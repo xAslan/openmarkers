@@ -4,6 +4,7 @@ import { isOutOfRange, analyzeTrend } from "./analytics";
 import { calculatePhenoAge, getMissingPhenoAgeMarkers } from "./bioage";
 import { db } from "./db";
 import { enrichUserData } from "./enrich";
+import { resultReference } from "./result-reference";
 import {
   profiles,
   categories,
@@ -25,6 +26,7 @@ import {
   convertRange,
   getDisplayUnit,
   convertThreshold,
+  normalizeUnit,
 } from "./units";
 
 export type { DbProfile, DbBiomarker, DbResult, ProfileSummary, UserData };
@@ -549,18 +551,21 @@ export async function exportProfileData(
     .select()
     .from(importDocuments)
     .where(eq(importDocuments.profileId, profileId));
+  const metadata = await db.select().from(biomarkers);
+  const storedUnits = new Map(metadata.map((b) => [b.id, b.unit]));
   return {
     user: userWithoutId,
     categories: data.categories.map((category) => ({
       ...category,
       biomarkers: category.biomarkers.map((marker) => ({
         ...marker,
+        unit: storedUnits.get(marker.id) ?? null,
         results: stored
           .filter((r) => r.biomarkerId === marker.id)
           .map((r) => ({
             date: r.date,
             value: r.value,
-            unit: r.unit ?? marker.unit ?? null,
+            unit: r.unit ?? storedUnits.get(marker.id) ?? null,
             refMin: r.refMin,
             refMax: r.refMax,
             ...(r.sourceRecord
@@ -925,7 +930,50 @@ async function assembleProfileData(
               if (test == null) systemTarget = null;
             }
           }
-          const displayUnit = systemTarget ?? storedUnit;
+          const targetUnit = systemTarget ?? storedUnit;
+          const markerResults = resultsByBiomarker.get(b.id) || [];
+          // Unsupported legacy/manual units must never inherit another unit's label.
+          // Keep the original observations readable, but suppress this mixed-unit chart.
+          const disputedTshUnit =
+            b.id === "S-TSH" &&
+            markerResults.some(
+              (r) => normalizeUnit(r.unit ?? storedUnit ?? "") === "µiu/l",
+            );
+          const conversionUnavailable =
+            disputedTshUnit ||
+            markerResults.some((r) => {
+              const sourceUnit = r.unit ?? storedUnit;
+              if (!sourceUnit && !targetUnit) return false;
+              if (!sourceUnit || !targetUnit) return true;
+              if (
+                convertUnit(1, sourceUnit, targetUnit, mw, storedUnit) == null
+              )
+                return true;
+              const raw = parseNumericValue(r.value);
+              if (
+                typeof raw === "number" &&
+                convertUnit(raw, sourceUnit, targetUnit, mw, storedUnit) == null
+              )
+                return true;
+              if (
+                /^(<=|>=|<|>|≤|≥)\s*[+-]?(?:\d|\.)/.test(r.value.trim()) &&
+                convertThreshold(
+                  r.value,
+                  sourceUnit,
+                  targetUnit,
+                  mw,
+                  storedUnit,
+                ) == null
+              )
+                return true;
+              return [r.refMin, r.refMax].some(
+                (bound) =>
+                  bound != null &&
+                  convertUnit(bound, sourceUnit, targetUnit, mw, storedUnit) ==
+                    null,
+              );
+            });
+          const displayUnit = conversionUnavailable ? null : targetUnit;
 
           let bioRefMin = isFemale ? (b.refMinF ?? b.refMinM) : b.refMinM;
           let bioRefMax = isFemale ? (b.refMaxF ?? b.refMaxM) : b.refMaxM;
@@ -941,7 +989,14 @@ async function assembleProfileData(
             bioRefMax = cr.refMax;
           }
 
-          const ress = (resultsByBiomarker.get(b.id) || []).map((r) => {
+          if (conversionUnavailable) {
+            bioRefMin = null;
+            bioRefMax = null;
+          }
+          const ress = markerResults.map((r) => {
+            const sourceRecord = r.sourceRecord
+              ? JSON.parse(r.sourceRecord)
+              : undefined;
             let value =
               b.type === BiomarkerType.Qualitative
                 ? r.value
@@ -953,8 +1008,14 @@ async function assembleProfileData(
             if (resultUnit && displayUnit && resultUnit !== displayUnit) {
               const converted =
                 typeof value === "number"
-                  ? convertUnit(value, resultUnit, displayUnit, mw)
-                  : convertThreshold(value, resultUnit, displayUnit, mw);
+                  ? convertUnit(value, resultUnit, displayUnit, mw, storedUnit)
+                  : convertThreshold(
+                      value,
+                      resultUnit,
+                      displayUnit,
+                      mw,
+                      storedUnit,
+                    );
               if (converted != null) value = converted;
               if (rRefMin != null || rRefMax != null) {
                 const cr = convertRange(
@@ -963,40 +1024,59 @@ async function assembleProfileData(
                   resultUnit,
                   displayUnit,
                   mw,
+                  storedUnit,
                 );
                 rRefMin = cr.refMin;
                 rRefMax = cr.refMax;
               }
             }
 
-            const effectiveMin = rRefMin ?? bioRefMin;
-            const effectiveMax = rRefMax ?? bioRefMax;
+            if (conversionUnavailable) {
+              value = `${r.value}${resultUnit ? ` ${resultUnit}` : ""}`;
+              rRefMin = null;
+              rRefMax = null;
+            }
+            const range = resultReference(
+              { refMin: rRefMin, refMax: rRefMax, sourceRecord },
+              bioRefMin,
+              bioRefMax,
+            );
             return {
               id: r.id,
               date: r.date,
               value,
               reportedValue: r.value,
               reportedUnit: resultUnit ?? undefined,
-              sourceRecord: r.sourceRecord
-                ? JSON.parse(r.sourceRecord)
-                : undefined,
+              sourceRecord,
               ...(rRefMin != null ? { refMin: rRefMin } : {}),
               ...(rRefMax != null ? { refMax: rRefMax } : {}),
-              outOfRange: isOutOfRange(value, effectiveMin, effectiveMax),
+              outOfRange:
+                typeof value === "number" &&
+                (range.refMin != null || range.refMax != null)
+                  ? isOutOfRange(value, range.refMin, range.refMax)
+                  : undefined,
             };
           });
           if (ress.length === 0) return null;
           const latest = ress[ress.length - 1];
-          const trend = analyzeTrend(ress, bioRefMin, bioRefMax);
+          const range = resultReference(latest, bioRefMin, bioRefMax);
+          const trend = analyzeTrend(ress, range.refMin, range.refMax);
           return {
             id: b.id,
+            ...(conversionUnavailable
+              ? {
+                  note: disputedTshUnit
+                    ? "Reported TSH unit needs verification; original values are shown without conversion. The combined chart and numeric trends are withheld until the source units are verified."
+                    : "Chart and numeric trends are unavailable because one or more reported units cannot be converted safely. Original values and units are shown below.",
+                }
+              : {}),
             ...(displayUnit != null ? { unit: displayUnit } : {}),
             ...(bioRefMin != null ? { refMin: bioRefMin } : {}),
             ...(bioRefMax != null ? { refMax: bioRefMax } : {}),
             ...(b.type !== BiomarkerType.Quantitative ? { type: b.type } : {}),
             results: ress,
             trend,
-            latestOutOfRange: latest?.outOfRange ?? false,
+            latestOutOfRange: latest?.outOfRange,
           };
         })
         .filter((b) => b !== null);

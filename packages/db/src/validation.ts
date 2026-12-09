@@ -22,6 +22,13 @@ export const sourceRecordSchema = z
     referenceRange: z.string().max(500).optional(),
     laboratory: z.string().max(500).optional(),
     method: z.string().max(500).optional(),
+    verification: z
+      .object({
+        status: z.literal("matched-report"),
+        sourceName: z.string().min(1).max(500),
+        note: z.string().max(2000),
+      })
+      .optional(),
     original: z.unknown().optional(),
     biomarkerId: z.string().max(200).optional(),
     refMin: z.number().finite().optional(),
@@ -30,7 +37,7 @@ export const sourceRecordSchema = z
   .passthrough();
 export const importDocumentSchema = z.object({
   digest: z.string().regex(/^[a-f0-9]{64}$/),
-  format: z.enum(["history", "csv", "native"]),
+  format: z.enum(["history", "csv", "native", "provider"]),
   sourceName: z.string().min(1).max(200),
   payload: z.string().max(20 * 1024 * 1024),
   mappings: z.string().max(100000),
@@ -52,12 +59,12 @@ export const importDataSchema = z.object({
           .array(
             z.object({
               id: z.string().min(1).max(200),
-              unit: z.string().max(50).nullish(),
+              unit: z.string().max(500).nullish(),
               refMinM: z.number().finite().nullish(),
               refMaxM: z.number().finite().nullish(),
               refMinF: z.number().finite().nullish(),
               refMaxF: z.number().finite().nullish(),
-              conventionalUnit: z.string().max(50).nullish(),
+              conventionalUnit: z.string().max(500).nullish(),
               type: biomarkerTypeEnum.optional(),
               results: z
                 .array(
@@ -67,11 +74,11 @@ export const importDataSchema = z.object({
                       date: z.string().date(),
                       value: z.union([
                         z.number().finite(),
-                        z.string().max(200),
+                        z.string().max(500),
                       ]),
                       refMin: z.number().finite().nullish(),
                       refMax: z.number().finite().nullish(),
-                      unit: z.string().max(50).nullish(),
+                      unit: z.string().max(500).nullish(),
                     })
                     .refine(
                       (r) =>

@@ -327,6 +327,7 @@ const en: TranslationData = {
     openProfilesDesc: "People who share their biomarker data publicly.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Basic Biochemistry",
       description:

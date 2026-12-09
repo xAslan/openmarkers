@@ -1,0 +1,9 @@
+{
+  "id": "P-LINOLEIC-ACID",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Linoleic acid %"
+  },
+  "unit": "%"
+}

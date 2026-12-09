@@ -1,0 +1,8 @@
+{
+  "id": "P-CHOL-HDL-RATIO",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Total cholesterol/HDL ratio"
+  }
+}

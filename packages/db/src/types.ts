@@ -66,6 +66,11 @@ export interface BiomarkerResult {
   reportedValue?: string;
   reportedUnit?: string;
   sourceRecord?: {
+    verification?: {
+      status: "matched-report";
+      sourceName: string;
+      note: string;
+    };
     referenceRange?: string;
     laboratory?: string;
     method?: string;

@@ -21,7 +21,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd 'pg_isready -U openmarkers -d openmarkers_import_test'
+          --health-cmd "pg_isready -U openmarkers -d openmarkers_import_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +36,6 @@ jobs:
       - run: bun run db:migrate
       - run: bun packages/db/src/import-integration.ts
       - run: docker compose config --quiet
+      - uses: azure/setup-helm@v4.3.0
+      - run: helm lint charts/openmarkers
+      - run: helm template openmarkers charts/openmarkers >/dev/null

@@ -329,6 +329,7 @@ const is: TranslationData = {
     openProfilesDesc: "Fólk sem deilir lífmerkjagögnum sínum opinberlega.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Grunnlífefnafræði",
       description:

@@ -4,7 +4,10 @@
   "title": "OpenMarkers User Data",
   "description": "Schema for OpenMarkers lab data files. Each file represents one person's lab history organized by medical categories, each containing biomarkers with timestamped results. See x-category-metadata and x-biomarker-metadata for the full list of supported categories and biomarkers with their names, descriptions, units, and reference ranges.",
   "type": "object",
-  "required": ["user", "categories"],
+  "required": [
+    "user",
+    "categories"
+  ],
   "additionalProperties": false,
   "properties": {
     "$schema": {
@@ -12,7 +15,11 @@
     },
     "user": {
       "type": "object",
-      "required": ["name", "dateOfBirth", "sex"],
+      "required": [
+        "name",
+        "dateOfBirth",
+        "sex"
+      ],
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -26,7 +33,10 @@
         },
         "sex": {
           "type": "string",
-          "enum": ["M", "F"],
+          "enum": [
+            "M",
+            "F"
+          ],
           "description": "Biological sex (M or F). Affects reference ranges."
         }
       }
@@ -36,7 +46,10 @@
       "description": "Lab result categories (e.g. hematology, biochemistry, sleep study).",
       "items": {
         "type": "object",
-        "required": ["id", "biomarkers"],
+        "required": [
+          "id",
+          "biomarkers"
+        ],
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -187,7 +200,10 @@
   "$defs": {
     "biomarker": {
       "type": "object",
-      "required": ["id", "results"],
+      "required": [
+        "id",
+        "results"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -244,9 +260,23 @@
               "S-HOMA",
               "S-TelL"
             ],
-            "cardiovascular": ["S-BNP", "S-CAC"],
-            "coagulation": ["C-APTT", "C-APTTr", "C-INR", "C-QT", "C-Quick"],
-            "diabetology": ["B-HbA1c", "P-P-GLU", "S-Cpep", "S-INS"],
+            "cardiovascular": [
+              "S-BNP",
+              "S-CAC"
+            ],
+            "coagulation": [
+              "C-APTT",
+              "C-APTTr",
+              "C-INR",
+              "C-QT",
+              "C-Quick"
+            ],
+            "diabetology": [
+              "B-HbA1c",
+              "P-P-GLU",
+              "S-Cpep",
+              "S-INS"
+            ],
             "endocrinology": [
               "S-CORT",
               "S-DHEA",
@@ -292,7 +322,10 @@
               "B-mono",
               "B-neu"
             ],
-            "immunity": ["S-MorbilliG", "S-Tetanus"],
+            "immunity": [
+              "S-MorbilliG",
+              "S-Tetanus"
+            ],
             "immunology": [
               "B-ESR",
               "S-Anti-tTg-IgA",
@@ -314,6 +347,68 @@
               "S-Transferin",
               "S-UIBC"
             ],
+            "provider_labs": [
+              "P-AA-EPA",
+              "P-AA-TOTAL",
+              "P-ABO",
+              "P-ALBUMIN-GLOBULIN",
+              "P-ANA",
+              "P-ANION-GAP",
+              "P-BILIRUBIN",
+              "P-BIOLOGICAL-AGE",
+              "P-BLOOD-GLUCOSE",
+              "P-BORRELIA-AB",
+              "P-BUN-CREATININE-RATIO",
+              "P-BUN",
+              "P-CARBON-DIOXIDE",
+              "P-CHOL-HDL-RATIO",
+              "P-DHA",
+              "P-DPA",
+              "P-EGFR-REPORTED",
+              "P-EGFR",
+              "P-EPA",
+              "P-GLOBULIN",
+              "P-HCV-AB",
+              "P-HDLP-LARGE",
+              "P-HYALINE-CASTS",
+              "P-IGF1-Z-SCORE",
+              "P-IMMATURE-GRANULOCYTES-ABS",
+              "P-IMMATURE-GRANULOCYTES",
+              "P-INSULIN",
+              "P-LDL-PATTERN",
+              "P-LDL-PEAK-SIZE",
+              "P-LDLP-MEDIUM",
+              "P-LDLP-SMALL",
+              "P-LEAD",
+              "P-LEPTIN",
+              "P-LINOLEIC-ACID",
+              "P-LIPASE",
+              "P-MERCURY",
+              "P-MMA",
+              "P-NRBC",
+              "P-OMEGA3-90908",
+              "P-OMEGA3-90911",
+              "P-OMEGA3",
+              "P-OMEGA6-3",
+              "P-OMEGA6-TOTAL",
+              "P-PROLACTIN-MASS",
+              "P-PROTEIN",
+              "P-PSA-FREE-PERCENT",
+              "P-PSA-FREE",
+              "P-RH",
+              "P-RHEUMATOID-FACTOR",
+              "P-TESTOSTERONE-BIOAVAILABLE-IA",
+              "P-URINE-ALBUMIN",
+              "P-URINE-APPEARANCE",
+              "P-URINE-BACTERIA",
+              "P-URINE-COLOR",
+              "P-URINE-HEMOGLOBIN",
+              "P-URINE-RBC",
+              "P-URINE-SQUAMOUS-CELLS",
+              "P-URINE-WBC",
+              "P-VITAMIN-D3",
+              "P-ZINC"
+            ],
             "sleep_study": [
               "SL-AHI",
               "SL-CA",
@@ -326,7 +421,9 @@
               "SL-SpO2min",
               "SL-T90"
             ],
-            "tumor_markers": ["S-PSA"],
+            "tumor_markers": [
+              "S-PSA"
+            ],
             "urine_dipstick": [
               "U-BILI",
               "U-GLU",
@@ -339,7 +436,12 @@
               "U-PROT",
               "U-UBG"
             ],
-            "urine_sediment": ["U-EPPL", "U-ERY", "U-LEUKU", "U-UBAKT"]
+            "urine_sediment": [
+              "U-EPPL",
+              "U-ERY",
+              "U-LEUKU",
+              "U-UBAKT"
+            ]
           },
           "x-biomarker-metadata": {
             "B-Mg": {
@@ -1399,6 +1501,227 @@
               "refMinF": 20,
               "refMaxF": 62
             },
+            "P-AA-EPA": {
+              "name": "AA/EPA ratio"
+            },
+            "P-AA-TOTAL": {
+              "name": "AA/Total Fatty Acids",
+              "unit": "%"
+            },
+            "P-ABO": {
+              "name": "Blood type (ABO)"
+            },
+            "P-ALBUMIN-GLOBULIN": {
+              "name": "Albumin/globulin ratio"
+            },
+            "P-ANA": {
+              "name": "ANA"
+            },
+            "P-ANION-GAP": {
+              "name": "Anion Gap",
+              "unit": "mmol/L"
+            },
+            "P-BILIRUBIN": {
+              "name": "Bilirubin",
+              "unit": "mg/dL"
+            },
+            "P-BIOLOGICAL-AGE": {
+              "name": "Biological Age",
+              "unit": "a"
+            },
+            "P-BLOOD-GLUCOSE": {
+              "name": "Blood glucose",
+              "unit": "mg/dL"
+            },
+            "P-BORRELIA-AB": {
+              "name": "Borrelia (Lyme Disease) Screen, Total AB"
+            },
+            "P-BUN-CREATININE-RATIO": {
+              "name": "BUN/Creatinine Ratio"
+            },
+            "P-BUN": {
+              "name": "Blood urea nitrogen (BUN)",
+              "unit": "mg/dL"
+            },
+            "P-CARBON-DIOXIDE": {
+              "name": "Carbon dioxide",
+              "unit": "mmol/L"
+            },
+            "P-CHOL-HDL-RATIO": {
+              "name": "Total cholesterol/HDL ratio"
+            },
+            "P-DHA": {
+              "name": "DHA %",
+              "unit": "%"
+            },
+            "P-DPA": {
+              "name": "DPA %",
+              "unit": "%"
+            },
+            "P-EGFR-REPORTED": {
+              "name": "eGFR (reported mL/min/1.73)",
+              "unit": "mL/min/1.73"
+            },
+            "P-EGFR": {
+              "name": "eGFR",
+              "unit": "mL/min/1.73m2"
+            },
+            "P-EPA": {
+              "name": "EPA %",
+              "unit": "%"
+            },
+            "P-GLOBULIN": {
+              "name": "Globulin",
+              "unit": "g/dL"
+            },
+            "P-HCV-AB": {
+              "name": "Hepatitis C antibody"
+            },
+            "P-HDLP-LARGE": {
+              "name": "HDL-P large",
+              "unit": "nmol/L"
+            },
+            "P-HYALINE-CASTS": {
+              "name": "Hyaline casts"
+            },
+            "P-IGF1-Z-SCORE": {
+              "name": "IGF-1 Z Score",
+              "unit": "S.D."
+            },
+            "P-IMMATURE-GRANULOCYTES-ABS": {
+              "name": "Immature granulocytes absolute",
+              "unit": "x10E3/uL"
+            },
+            "P-IMMATURE-GRANULOCYTES": {
+              "name": "Immature granulocytes %",
+              "unit": "%"
+            },
+            "P-INSULIN": {
+              "name": "Insulin",
+              "unit": "u[IU]/mL"
+            },
+            "P-LDL-PATTERN": {
+              "name": "LDL pattern (A/B)"
+            },
+            "P-LDL-PEAK-SIZE": {
+              "name": "LDL peak size",
+              "unit": "Ao"
+            },
+            "P-LDLP-MEDIUM": {
+              "name": "LDL-P medium",
+              "unit": "nmol/L"
+            },
+            "P-LDLP-SMALL": {
+              "name": "LDL-P small",
+              "unit": "nmol/L"
+            },
+            "P-LEAD": {
+              "name": "Lead",
+              "unit": "ug/dL"
+            },
+            "P-LEPTIN": {
+              "name": "Leptin",
+              "unit": "ng/mL"
+            },
+            "P-LINOLEIC-ACID": {
+              "name": "Linoleic acid %",
+              "unit": "%"
+            },
+            "P-LIPASE": {
+              "name": "Lipase",
+              "unit": "U/L"
+            },
+            "P-MERCURY": {
+              "name": "Mercury",
+              "unit": "ug/L"
+            },
+            "P-MMA": {
+              "name": "Methylmalonic acid (MMA)",
+              "unit": "nmol/L"
+            },
+            "P-NRBC": {
+              "name": "NRBC %",
+              "unit": "/100 WBC"
+            },
+            "P-OMEGA3-90908": {
+              "name": "Omega-3 % (provider code 90908-5)",
+              "unit": "%"
+            },
+            "P-OMEGA3-90911": {
+              "name": "Omega-3 % (provider code 90911-9)",
+              "unit": "%"
+            },
+            "P-OMEGA3": {
+              "name": "Omega-3 %",
+              "unit": "%"
+            },
+            "P-OMEGA6-3": {
+              "name": "Omega-6:3 ratio"
+            },
+            "P-OMEGA6-TOTAL": {
+              "name": "Omega-6 Total %",
+              "unit": "%"
+            },
+            "P-PROLACTIN-MASS": {
+              "name": "Prolactin mass concentration",
+              "unit": "ng/mL"
+            },
+            "P-PROTEIN": {
+              "name": "Protein",
+              "unit": "g/dL"
+            },
+            "P-PSA-FREE-PERCENT": {
+              "name": "PSA, Free %",
+              "unit": "%"
+            },
+            "P-PSA-FREE": {
+              "name": "PSA, Free",
+              "unit": "ng/mL"
+            },
+            "P-RH": {
+              "name": "Blood type (Rh)"
+            },
+            "P-RHEUMATOID-FACTOR": {
+              "name": "Rheumatoid factor",
+              "unit": "[IU]/mL"
+            },
+            "P-TESTOSTERONE-BIOAVAILABLE-IA": {
+              "name": "Bioavailable Testosterone by Immunoassay",
+              "unit": "ng/dL"
+            },
+            "P-URINE-ALBUMIN": {
+              "name": "Albumin, Urine",
+              "unit": "mg/dL"
+            },
+            "P-URINE-APPEARANCE": {
+              "name": "Urine appearance"
+            },
+            "P-URINE-BACTERIA": {
+              "name": "Bacteria, Urine"
+            },
+            "P-URINE-COLOR": {
+              "name": "Urine color"
+            },
+            "P-URINE-HEMOGLOBIN": {
+              "name": "Hemoglobin, Urine"
+            },
+            "P-URINE-RBC": {
+              "name": "Red blood cells, Urine"
+            },
+            "P-URINE-SQUAMOUS-CELLS": {
+              "name": "Squamous epithelial cells, Urine"
+            },
+            "P-URINE-WBC": {
+              "name": "White blood cells, Urine"
+            },
+            "P-VITAMIN-D3": {
+              "name": "Vitamin D3",
+              "unit": "ng/mL"
+            },
+            "P-ZINC": {
+              "name": "Zinc",
+              "unit": "ug/dL"
+            },
             "SL-AHI": {
               "name": "Apnea-Hypopnea Index (AHI)",
               "description": "Number of apneas and hypopneas per hour of sleep. Primary metric for sleep apnea severity. Normal <5, mild 5-15, moderate 15-30, severe >30.",
@@ -1588,16 +1911,36 @@
               ]
             },
             {
-              "enum": ["MDRD-UreaAlb", "S-AMS", "S-FIB4", "S-HOMA", "S-TelL"]
+              "enum": [
+                "MDRD-UreaAlb",
+                "S-AMS",
+                "S-FIB4",
+                "S-HOMA",
+                "S-TelL"
+              ]
             },
             {
-              "enum": ["S-BNP", "S-CAC"]
+              "enum": [
+                "S-BNP",
+                "S-CAC"
+              ]
             },
             {
-              "enum": ["C-APTT", "C-APTTr", "C-INR", "C-QT", "C-Quick"]
+              "enum": [
+                "C-APTT",
+                "C-APTTr",
+                "C-INR",
+                "C-QT",
+                "C-Quick"
+              ]
             },
             {
-              "enum": ["B-HbA1c", "P-P-GLU", "S-Cpep", "S-INS"]
+              "enum": [
+                "B-HbA1c",
+                "P-P-GLU",
+                "S-Cpep",
+                "S-INS"
+              ]
             },
             {
               "enum": [
@@ -1649,7 +1992,10 @@
               ]
             },
             {
-              "enum": ["S-MorbilliG", "S-Tetanus"]
+              "enum": [
+                "S-MorbilliG",
+                "S-Tetanus"
+              ]
             },
             {
               "enum": [
@@ -1678,6 +2024,70 @@
             },
             {
               "enum": [
+                "P-AA-EPA",
+                "P-AA-TOTAL",
+                "P-ABO",
+                "P-ALBUMIN-GLOBULIN",
+                "P-ANA",
+                "P-ANION-GAP",
+                "P-BILIRUBIN",
+                "P-BIOLOGICAL-AGE",
+                "P-BLOOD-GLUCOSE",
+                "P-BORRELIA-AB",
+                "P-BUN-CREATININE-RATIO",
+                "P-BUN",
+                "P-CARBON-DIOXIDE",
+                "P-CHOL-HDL-RATIO",
+                "P-DHA",
+                "P-DPA",
+                "P-EGFR-REPORTED",
+                "P-EGFR",
+                "P-EPA",
+                "P-GLOBULIN",
+                "P-HCV-AB",
+                "P-HDLP-LARGE",
+                "P-HYALINE-CASTS",
+                "P-IGF1-Z-SCORE",
+                "P-IMMATURE-GRANULOCYTES-ABS",
+                "P-IMMATURE-GRANULOCYTES",
+                "P-INSULIN",
+                "P-LDL-PATTERN",
+                "P-LDL-PEAK-SIZE",
+                "P-LDLP-MEDIUM",
+                "P-LDLP-SMALL",
+                "P-LEAD",
+                "P-LEPTIN",
+                "P-LINOLEIC-ACID",
+                "P-LIPASE",
+                "P-MERCURY",
+                "P-MMA",
+                "P-NRBC",
+                "P-OMEGA3-90908",
+                "P-OMEGA3-90911",
+                "P-OMEGA3",
+                "P-OMEGA6-3",
+                "P-OMEGA6-TOTAL",
+                "P-PROLACTIN-MASS",
+                "P-PROTEIN",
+                "P-PSA-FREE-PERCENT",
+                "P-PSA-FREE",
+                "P-RH",
+                "P-RHEUMATOID-FACTOR",
+                "P-TESTOSTERONE-BIOAVAILABLE-IA",
+                "P-URINE-ALBUMIN",
+                "P-URINE-APPEARANCE",
+                "P-URINE-BACTERIA",
+                "P-URINE-COLOR",
+                "P-URINE-HEMOGLOBIN",
+                "P-URINE-RBC",
+                "P-URINE-SQUAMOUS-CELLS",
+                "P-URINE-WBC",
+                "P-VITAMIN-D3",
+                "P-ZINC"
+              ]
+            },
+            {
+              "enum": [
                 "SL-AHI",
                 "SL-CA",
                 "SL-HY",
@@ -1691,7 +2101,9 @@
               ]
             },
             {
-              "enum": ["S-PSA"]
+              "enum": [
+                "S-PSA"
+              ]
             },
             {
               "enum": [
@@ -1708,17 +2120,27 @@
               ]
             },
             {
-              "enum": ["U-EPPL", "U-ERY", "U-LEUKU", "U-UBAKT"]
+              "enum": [
+                "U-EPPL",
+                "U-ERY",
+                "U-LEUKU",
+                "U-UBAKT"
+              ]
             }
           ]
         },
         "type": {
           "type": "string",
-          "enum": ["qualitative"],
+          "enum": [
+            "qualitative"
+          ],
           "description": "Set to 'qualitative' for non-numeric results (e.g. neg/pos). Omit for quantitative."
         },
         "unit": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "Unit of measurement (e.g. mmol/l, g/l, %). Null for unitless values.",
           "examples": [
             "mmol/l",
@@ -1759,19 +2181,31 @@
           ]
         },
         "refMinM": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "Lower bound of male reference range. Null if no lower limit. Required for sex-specific ranges."
         },
         "refMaxM": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "Upper bound of male reference range. Null if no upper limit. Required for sex-specific ranges."
         },
         "refMinF": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "Lower bound of female reference range. Null if no lower limit. Falls back to refMinM if omitted."
         },
         "refMaxF": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "Upper bound of female reference range. Null if no upper limit. Falls back to refMaxM if omitted."
         },
         "molecularWeight": {
@@ -1797,7 +2231,10 @@
     },
     "result": {
       "type": "object",
-      "required": ["date", "value"],
+      "required": [
+        "date",
+        "value"
+      ],
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -1806,7 +2243,10 @@
           "description": "Test date in YYYY-MM-DD format."
         },
         "value": {
-          "type": ["number", "string"],
+          "type": [
+            "number",
+            "string"
+          ],
           "description": "Test result. Number for quantitative, string for qualitative (e.g. 'neg', 'pos')."
         },
         "refMin": {

@@ -1,0 +1,157 @@
+import { z } from "zod";
+
+import type { ImportRow } from "./import-preview";
+import { normalizeUnit } from "./units";
+
+const providerRecord = z
+  .object({
+    display: z.string().min(1).max(500),
+    effective: z.string().max(100),
+    value: z.union([z.string().max(500), z.number().finite()]),
+    referenceRange: z.string().max(500).nullish(),
+    codeSystem: z.string().max(200).nullish(),
+    code: z.string().max(200).nullish(),
+    sourceRecordId: z
+      .union([z.string().max(500), z.number().finite()])
+      .nullish(),
+    source: z.unknown().optional(),
+  })
+  .passthrough();
+
+// Deliberately small, verified mapping set. Source definitions and methods:
+// https://loinc.org/718-7 https://loinc.org/4544-3 https://loinc.org/6690-2 https://loinc.org/789-8
+export const providerLoinc: Record<string, string> = {
+  "718-7": "B-HB",
+  "4544-3": "B-HCT",
+  "6690-2": "B-WBC",
+  "789-8": "B-RBC",
+};
+export const isLoincSystem = (system?: string) =>
+  /^(loinc|https?:\/\/loinc\.org\/?|urn:oid:2\.16\.840\.1\.113883\.6\.1)$/i.test(
+    system ?? "",
+  );
+const NUMBER =
+  "[+-]?(?:(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+
+export function providerRows(input: unknown): ImportRow[] {
+  if (!Array.isArray(input))
+    throw new Error("Provider JSON must be an array of observation objects");
+  return input.map((original) => {
+    const parsed = providerRecord.safeParse(original);
+    const row: ImportRow = {
+      name: "",
+      unit: "",
+      date: "",
+      value: "",
+      referenceRange: "",
+      laboratory: "",
+      method: "",
+      original,
+      parsingErrors: [],
+      parsingWarnings: [],
+    };
+    if (!parsed.success) {
+      row.parsingErrors = parsed.error.issues.map(
+        (i) => `Provider ${i.path.join(".")}: ${i.message}`,
+      );
+      return row;
+    }
+    const record = parsed.data;
+    row.name = record.display;
+    row.referenceRange = record.referenceRange ?? "";
+    row.code = record.code ?? undefined;
+    row.codeSystem = record.codeSystem ?? undefined;
+    row.sourceRecordId =
+      record.sourceRecordId == null ? undefined : String(record.sourceRecordId);
+    row.source = record.source;
+    // Preserve the recorded local collection date; never shift it through UTC.
+    row.date = record.effective.slice(0, 10);
+    if (
+      !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(record.effective) ||
+      !Number.isFinite(Date.parse(record.effective))
+    )
+      row.parsingErrors!.push("Invalid provider effective date/date-time");
+    if (record.effective.length > 10)
+      row.parsingWarnings!.push(
+        "Collection date taken from the recorded date-time; the full timestamp is preserved in the original source",
+      );
+    const reported = String(record.value).trim();
+    const numeric = reported.match(
+      new RegExp(
+        `^((?:<=|>=|<|>|≤|≥)?\\s*${NUMBER})(?:\\s+(.+)|([^\\d\\s.,+-].*))?$`,
+      ),
+    );
+    if (numeric) {
+      row.value = numeric[1].replace(/,/g, "").replace(/\s+/g, "");
+      row.unit = (numeric[2] ?? numeric[3] ?? "").trim();
+      if (numeric[1].includes(","))
+        row.parsingWarnings!.push(
+          "Thousands separators normalized for charts; the exact reported string remains in the original source",
+        );
+    } else {
+      row.value = reported;
+      if (/^[<>≤≥=+\-\d.]/.test(reported))
+        row.parsingErrors!.push(
+          "Could not safely separate the numeric value and unit",
+        );
+    }
+    return row;
+  });
+}
+
+/** Parse only inclusive bounds; retain all raw range text regardless of parsing. */
+export function parseProviderRange(
+  text: string,
+  unit: string,
+): { min?: number; max?: number; error?: string; warning?: string } {
+  if (!text.trim()) return {};
+  const sameUnit = (rangeUnit: string) =>
+    normalizeUnit(rangeUnit) === normalizeUnit(unit) ||
+    ((!unit || unit === "1") && /^\(calc\)$/i.test(rangeUnit.trim()));
+  const number = `(${NUMBER})`;
+  // Do not split thousands separators. A later repeated interval is a separate assertion.
+  const pieces = text.split(/;\s*|,\s*(?=[<>≤≥])|,\s+(?=[+\-\d.])|\s+and\s+/i);
+  const result: {
+    min?: number;
+    max?: number;
+    warning?: string;
+    error?: string;
+  } = {};
+  for (const piece of pieces) {
+    const pair = piece
+      .trim()
+      .match(new RegExp(`^${number}\\s*[-–]\\s*${number}(?:\\s+(.+))?$`));
+    const bound = piece
+      .trim()
+      .match(new RegExp(`^(>=|<=|≥|≤)\\s*${number}(?:\\s+(.+))?$`));
+    if (!pair && !bound)
+      return {
+        warning:
+          "Reference range retained verbatim; numeric inclusive bounds could not be parsed",
+      };
+    const rangeUnit = pair?.[3] ?? bound?.[3];
+    if (rangeUnit && !sameUnit(rangeUnit))
+      return {
+        error:
+          "Reference-range unit differs from result unit; explicit review required",
+      };
+    const next = pair
+      ? {
+          min: Number(pair[1].replace(/,/g, "")),
+          max: Number(pair[2].replace(/,/g, "")),
+        }
+      : bound![1] === ">=" || bound![1] === "≥"
+        ? { min: Number(bound![2].replace(/,/g, "")) }
+        : { max: Number(bound![2].replace(/,/g, "")) };
+    for (const key of ["min", "max"] as const) {
+      if (next[key] == null) continue;
+      if (result[key] != null && result[key] !== next[key])
+        return {
+          warning:
+            "Reference-range assertions disagree; original text retained without choosing numeric bounds",
+        };
+      result[key] = next[key];
+    }
+  }
+  return result;
+}

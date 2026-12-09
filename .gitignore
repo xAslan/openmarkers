@@ -11,6 +11,7 @@ dist/
 review-artifacts/
 HealthData/
 history.json
+provider-labs.json
 *.pdf
 *.zip
 *.dump

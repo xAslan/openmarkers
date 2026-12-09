@@ -3,7 +3,7 @@
 set -eu
 blocked=$(git diff --cached --name-only --diff-filter=ACMR | awk '
   /(^|\/)(HealthData|review-artifacts|postgres|backups)(\/|$)/ ||
-  /(^|\/)(history\.json|local-auth\.json|initial-password\.txt)$/ ||
+  /(^|\/)((history|provider-labs)\.json|local-auth\.json|initial-password\.txt)$/ ||
   /\.(pdf|zip|dump|age|sqlite|db|sql\.gz|csv)$/ ||
   /(^|\/)\.env($|\.)/ && !/\.env\.example$/ { print }
 ')

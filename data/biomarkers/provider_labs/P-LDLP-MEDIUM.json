@@ -1,0 +1,9 @@
+{
+  "id": "P-LDLP-MEDIUM",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "LDL-P medium"
+  },
+  "unit": "nmol/L"
+}

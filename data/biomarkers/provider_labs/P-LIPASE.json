@@ -1,0 +1,9 @@
+{
+  "id": "P-LIPASE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Lipase"
+  },
+  "unit": "U/L"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "P-AA-TOTAL",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "AA/Total Fatty Acids"
+  },
+  "unit": "%"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "P-IMMATURE-GRANULOCYTES-ABS",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Immature granulocytes absolute"
+  },
+  "unit": "x10E3/uL"
+}

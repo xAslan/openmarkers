@@ -1,0 +1,9 @@
+{
+  "id": "P-DPA",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "DPA %"
+  },
+  "unit": "%"
+}

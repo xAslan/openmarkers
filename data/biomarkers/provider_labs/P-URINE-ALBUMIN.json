@@ -1,0 +1,9 @@
+{
+  "id": "P-URINE-ALBUMIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Albumin, Urine"
+  },
+  "unit": "mg/dL"
+}

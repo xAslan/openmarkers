@@ -8,7 +8,7 @@ import { error, isResponse, json, parseBody } from "./_shared";
 
 const requestSchema = z.object({
   profileId: z.number().int().positive(),
-  format: z.enum(["history", "csv", "native"]),
+  format: z.enum(["history", "provider", "csv", "native"]),
   input: z.unknown(),
   sourceName: z.string().min(1).max(200),
   mappings: z.record(z.string().max(200), z.string().max(200)).optional(),

@@ -156,6 +156,7 @@ export const api = {
       biomarker_id: string;
       category_id?: string;
       value: string | number;
+      unit?: string | null;
     }>;
   }) => post<{ inserted: number; skipped: number }>("/api/batch-results", data),
   addResult: (data: {
@@ -163,6 +164,7 @@ export const api = {
     biomarker_id: string;
     date: string;
     value: string | number;
+    unit?: string | null;
   }) =>
     post<{
       id: number;
@@ -173,7 +175,7 @@ export const api = {
     }>("/api/results", data),
   updateResult: (
     id: number,
-    data: { date?: string; value?: string | number },
+    data: { date?: string; value?: string | number; unit?: string | null },
   ) =>
     patch<{ id: number; date: string; value: string }>(
       `/api/results/${id}`,

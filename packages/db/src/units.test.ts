@@ -281,3 +281,16 @@ test("common ASCII and micro-symbol unit aliases retain their dimensional meanin
   expect(convert(2, "mIU/L", "µIU/ml")).toBe(2);
   expect(convert(2, "mU/L", "µIU/ml")).toBe(2);
 });
+
+test("free testosterone mass units convert directly and through its canonical unit", () => {
+  expect(convert(5, "ng/dL", "pg/mL", 288.42)).toBe(50);
+  expect(convert(50, "pg/mL", "ng/dL", 288.42)).toBe(5);
+  expect(convertRange(2, 10, "ng/dL", "pg/mL", 288.42)).toEqual({
+    refMin: 20,
+    refMax: 100,
+  });
+  expect(convert(5, "ng/dL", "pmol/l", 288.42)).toBeCloseTo(50000 / 288.42, 5);
+  expect(convert(1500, "cells/µL", "thousands/uL", null, "×10⁹/l")).toBe(1.5);
+  expect(convert(5, "unsupported", "pg/mL", 288.42, "pmol/l")).toBeNull();
+  expect(convert(Infinity, "pg/mL", "pg/mL")).toBeNull();
+});

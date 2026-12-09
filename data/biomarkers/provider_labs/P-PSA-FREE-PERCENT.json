@@ -1,0 +1,9 @@
+{
+  "id": "P-PSA-FREE-PERCENT",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "PSA, Free %"
+  },
+  "unit": "%"
+}

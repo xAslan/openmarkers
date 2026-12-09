@@ -329,6 +329,7 @@ const ru: TranslationData = {
     openProfilesDesc: "Люди, которые делятся своими данными публично.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Базовая биохимия",
       description:

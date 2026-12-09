@@ -12,6 +12,7 @@ import {
 import {
   syncBiomarkers,
   exportProfileData,
+  getProfileData,
   addResult,
   updateResult,
   batchAddResults,
@@ -204,7 +205,10 @@ try {
         (d) => d.digest === document.digest && d.payload === document.payload,
       ),
     );
-  assert.equal(copyDocuments.length, provenanceExport.importDocuments.length);
+  assert.equal(
+    copyDocuments.length,
+    provenanceExport.importDocuments.length + 1,
+  );
   const repeatRequest = {
     ...copyRequest,
     input: JSON.parse(JSON.stringify(await exportProfileData(copy.id, userId))),
@@ -231,6 +235,57 @@ try {
     ).length,
     copyDocuments.length,
     "repeated native round trips must not nest source documents",
+  );
+  // R4: native additions accompanying old documents need their own non-nested source audit.
+  const modifiedEnvelope = structuredClone(copyRequest);
+  const modifiedInput = modifiedEnvelope.input as any;
+  const modifiedMarker = modifiedInput.categories
+    .flatMap((c: any) => c.biomarkers)
+    .find((b: any) => b.id === "S-TESTO");
+  modifiedMarker.results.push({
+    date: "2024-05-01",
+    value: "501",
+    unit: "ng/dL",
+    refMin: 200,
+    refMax: 1000,
+  });
+  const modifiedPreview = await previewStoredImport(userId, modifiedEnvelope);
+  assert.equal(modifiedPreview.newCount, 1);
+  assert.equal(modifiedPreview.errors.length, 0);
+  await applyReviewedImport(
+    userId,
+    modifiedEnvelope,
+    modifiedPreview.previewHash,
+  );
+  const modifiedAudits = await db
+    .select()
+    .from(importDocuments)
+    .where(eq(importDocuments.profileId, copy.id));
+  const newAudit = modifiedAudits.find(
+    (d) =>
+      d.format === "native" &&
+      JSON.parse(d.payload).categories.some((c: any) =>
+        c.biomarkers.some((b: any) =>
+          b.results.some((r: any) => r.date === "2024-05-01"),
+        ),
+      ),
+  );
+  assert(newAudit, "new native observations must have their own source audit");
+  assert.equal(JSON.parse(newAudit.payload).importDocuments, undefined);
+  const modifiedReplay = await previewStoredImport(userId, modifiedEnvelope);
+  await applyReviewedImport(
+    userId,
+    modifiedEnvelope,
+    modifiedReplay.previewHash,
+  );
+  assert.equal(
+    (
+      await db
+        .select()
+        .from(importDocuments)
+        .where(eq(importDocuments.profileId, copy.id))
+    ).length,
+    modifiedAudits.length,
   );
   const conflictingDocument = structuredClone(copyRequest);
   (conflictingDocument.input as any).importDocuments[0].payload =
@@ -296,6 +351,167 @@ try {
     2,
     "explicit edits retain original audit documents",
   );
+  // Conventional/SI display must convert values and ranges together without touching originals.
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-fTESTO",
+    date: "2024-01-01",
+    value: "5",
+    unit: "ng/dL",
+    ref_min: 2,
+    ref_max: 10,
+  });
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-fTESTO",
+    date: "2024-02-01",
+    value: "60",
+    unit: "pg/mL",
+    ref_min: 20,
+    ref_max: 100,
+  });
+  await updateUserPreferences(userId, { unit_system: UnitSystem.Conventional });
+  const conventional = (await getProfileData(profile.id, userId))!.categories
+    .flatMap((c) => c.biomarkers)
+    .find((b) => b.id === "S-fTESTO")!;
+  assert.equal(conventional.unit, "pg/mL");
+  assert.deepEqual(
+    conventional.results.map((r) => [r.value, r.refMin, r.refMax]),
+    [
+      [50, 20, 100],
+      [60, 20, 100],
+    ],
+  );
+  assert.equal(conventional.results[0].reportedValue, "5");
+  assert.equal(conventional.results[0].reportedUnit, "ng/dL");
+  await updateUserPreferences(userId, { unit_system: UnitSystem.SI });
+  const si = (await getProfileData(profile.id, userId))!.categories
+    .flatMap((c) => c.biomarkers)
+    .find((b) => b.id === "S-fTESTO")!;
+  assert.equal(si.unit, "pmol/l");
+  assert(Math.abs(Number(si.results[0].value) - 50000 / 288.42) < 0.00001);
+  assert(Math.abs(Number(si.results[1].value) - 60000 / 288.42) < 0.00001);
+  assert(Math.abs(si.results[0].refMin! - 20000 / 288.42) < 0.00001);
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-fTESTO",
+    date: "2024-03-01",
+    value: "7",
+    unit: "unrecognized-unit",
+  });
+  const unsupported = (await getProfileData(profile.id, userId))!.categories
+    .flatMap((c) => c.biomarkers)
+    .find((b) => b.id === "S-fTESTO")!;
+  assert.equal(unsupported.unit, undefined);
+  assert.equal(unsupported.refMin, undefined);
+  assert(unsupported.results.every((r) => typeof r.value === "string"));
+  assert.equal(unsupported.results[0].value, "5 ng/dL");
+  assert.equal(unsupported.results[2].value, "7 unrecognized-unit");
+  assert(unsupported.note?.includes("cannot be converted safely"));
+  const unaffectedExport = JSON.parse(
+    JSON.stringify(await exportProfileData(profile.id, userId)),
+  );
+  const freeTExport = unaffectedExport.categories
+    .flatMap((c: any) => c.biomarkers)
+    .find((b: any) => b.id === "S-fTESTO");
+  assert.equal(freeTExport.unit, "pmol/l");
+  assert.equal(freeTExport.results[0].value, "5");
+  assert.equal(freeTExport.results[0].unit, "ng/dL");
+  // Disputed reported TSH units are preserved without converting them into alarming artifacts.
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-TSH",
+    date: "2030-06-01",
+    value: "6",
+    unit: "µIU/L",
+  });
+  await addResult(userId, {
+    profile_id: profile.id,
+    biomarker_id: "S-TSH",
+    date: "2030-07-01",
+    value: "5",
+    unit: "µIU/mL",
+  });
+  const disputedTsh = (await getProfileData(profile.id, userId))!.categories
+    .flatMap((c) => c.biomarkers)
+    .find((b) => b.id === "S-TSH")!;
+  assert.deepEqual(
+    disputedTsh.results.map((r) => r.value),
+    ["6 µIU/L", "5 µIU/mL"],
+  );
+  assert.equal(disputedTsh.unit, undefined);
+  assert.equal(disputedTsh.trend, null);
+  assert(disputedTsh.note?.includes("Reported TSH unit needs verification"));
+
+  const [providerProfile] = await db
+    .insert(profiles)
+    .values({
+      authUserId: userId,
+      name: "Synthetic provider import",
+      dateOfBirth: "1990-01-01",
+      sex: Sex.Male,
+    })
+    .returning();
+  const providerInput = [
+    {
+      display: "White blood cell count",
+      codeSystem: "http://loinc.org",
+      code: "6690-2",
+      effective: "2030-06-01",
+      value: "1,234 {cells}/uL",
+      referenceRange: ">= 1,000 {cells}/uL, <= 9,000 {cells}/uL",
+      source: "Synthetic provider",
+      sourceRecordId: "synthetic-observation-1",
+    },
+    {
+      display: "Urine Protein",
+      effective: "2030-06-01",
+      value: "Negative",
+      source: "Synthetic provider",
+      sourceRecordId: "synthetic-observation-2",
+    },
+  ];
+  const providerRequest: ImportRequest = {
+    profileId: providerProfile.id,
+    format: "provider",
+    input: providerInput,
+    sourceName: "synthetic-provider.json",
+  };
+  const providerPreview = await previewStoredImport(userId, providerRequest);
+  assert.equal(providerPreview.errors.length, 0);
+  assert.equal(providerPreview.newCount, 2);
+  await applyReviewedImport(
+    userId,
+    providerRequest,
+    providerPreview.previewHash,
+  );
+  const providerReplay = await previewStoredImport(userId, providerRequest);
+  assert.equal(providerReplay.duplicateCount, 2);
+  const providerRows = await db
+    .select()
+    .from(results)
+    .where(eq(results.profileId, providerProfile.id));
+  const providerSource = JSON.parse(
+    providerRows.find((r) => r.biomarkerId === "B-WBC")!.sourceRecord!,
+  );
+  assert.deepEqual(providerSource.original, providerInput[0]);
+  assert.equal(providerSource.laboratory, "");
+  assert.equal(providerSource.sourceRecordId, "synthetic-observation-1");
+  const providerDocs = await db
+    .select()
+    .from(importDocuments)
+    .where(eq(importDocuments.profileId, providerProfile.id));
+  assert.deepEqual(JSON.parse(providerDocs[0].payload), providerInput);
+  const providerExport = JSON.parse(
+    JSON.stringify(await exportProfileData(providerProfile.id, userId)),
+  );
+  const providerNative = await previewStoredImport(userId, {
+    ...providerRequest,
+    format: "native",
+    input: providerExport,
+  });
+  assert.equal(providerNative.errors.length, 0);
+  assert.equal(providerNative.duplicateCount, 2);
   console.log(
     "Import integration passed: preview, ownership, stale preview, apply, duplicate replay, atomic conflicts, thresholds, source audit, raw export, null-unit preference, provenance roundtrip, document conflicts, manual overwrite refusal, explicit-edit provenance.",
   );

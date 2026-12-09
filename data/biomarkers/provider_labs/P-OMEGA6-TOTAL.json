@@ -1,0 +1,9 @@
+{
+  "id": "P-OMEGA6-TOTAL",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Omega-6 Total %"
+  },
+  "unit": "%"
+}

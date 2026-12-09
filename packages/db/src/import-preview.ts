@@ -1,8 +1,21 @@
 import { getAllBiomarkers } from "./biomarkerRegistry";
+import {
+  providerRows,
+  parseProviderRange,
+  providerLoinc,
+  isLoincSystem,
+} from "./provider-import";
 import { convert } from "./units";
 import { importDataSchema } from "./validation";
 
+export type ImportFormat = "history" | "csv" | "native" | "provider";
 export type ImportRow = {
+  codeSystem?: string;
+  code?: string;
+  sourceRecordId?: string;
+  source?: unknown;
+  parsingErrors?: string[];
+  parsingWarnings?: string[];
   name: string;
   unit: string;
   date: string;
@@ -70,6 +83,65 @@ const aliases: Record<string, string> = {
   mpv: "B-MPV",
   rbc: "B-RBC",
   rdw: "B-RDW",
+  "alkaline phosphatase": "S-ALP",
+  amylase: "S-AMS",
+  "bilirubin, urine": "U-BILI",
+  "c-reactive protein (crp)": "S-CRP",
+  "c-reactive protein (hs-crp)": "S-hsCRP",
+  estradiol: "S-E2",
+  fsh: "S-FSH",
+  "psa, total": "S-PSA",
+  "iron saturation": "S-TransSat",
+  "percent transferrin saturation": "S-TransSat",
+  "ketones, urine": "U-KETO",
+  "ldl particle number": "S-LDLP",
+  lh: "S-LH",
+  "leukocyte esterase, urine": "U-LEUC",
+  "lipoprotein (a)": "S-Lpa",
+  "magnesium, red blood cells": "B-Mg",
+  "nitrite, urine": "U-NIT",
+  "protein, urine": "U-PROT",
+  "specific gravity, urine": "U-HUST",
+  "t3, free": "S-fT3",
+  "t4, free (ft4)": "S-fT4",
+  "tpo antibody": "S-aTPO",
+  "thyroglobulin antibody": "S-aTG",
+  "ph, urine": "U-PH",
+  "testosterone, total": "S-TESTO",
+  "testosterone, free": "S-fTESTO",
+  "hemoglobin a1c": "B-HbA1c",
+  "white blood cell count": "B-WBC",
+  wbc: "B-WBC",
+  "red blood cell count": "B-RBC",
+  "platelet count": "B-PLT",
+  "neutrophils, absolute": "B-NEabs",
+  "absolute neutrophils": "B-NEabs",
+  "lymphocytes, absolute": "B-LYabs",
+  "absolute lymphocytes": "B-LYabs",
+  "monocytes, absolute": "B-MOabs",
+  "absolute monocytes": "B-MOabs",
+  "eosinophils, absolute": "B-EOabs",
+  "absolute eosinophils": "B-EOabs",
+  "basophils, absolute": "B-BAabs",
+  "absolute basophils": "B-BAabs",
+  "neutrophils %": "B-neu",
+  "lymphocytes %": "B-lymf",
+  "monocytes %": "B-mono",
+  "eosinophils %": "B-eo",
+  "basophils %": "B-baso",
+  "apolipoprotein b": "S-ApoB",
+  "apolipoprotein a1": "S-ApoA1",
+  "c-reactive protein, high sensitivity": "S-hsCRP",
+  "vitamin d, 25-hydroxy": "S-VITD",
+};
+
+const providerDifferentialNames: Record<string, string[]> = {
+  prolactin: ["S-PRL", "P-PROLACTIN-MASS"],
+  basophils: ["B-baso", "B-BAabs"],
+  eosinophils: ["B-eo", "B-EOabs"],
+  lymphocytes: ["B-lymf", "B-LYabs"],
+  monocytes: ["B-mono", "B-MOabs"],
+  neutrophils: ["B-neu", "B-NEabs"],
 };
 
 // RFC 4180 quoting, including quoted commas/newlines; malformed quotes are errors.
@@ -114,10 +186,8 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-function flatten(
-  input: unknown,
-  format: "history" | "csv" | "native",
-): ImportRow[] {
+function flatten(input: unknown, format: ImportFormat): ImportRow[] {
+  if (format === "provider") return providerRows(input);
   if (format === "native") {
     const data = importDataSchema.parse(input);
     return data.categories.flatMap((c) =>
@@ -196,7 +266,7 @@ function flatten(
 
 export function previewImport(
   input: unknown,
-  format: "history" | "csv" | "native",
+  format: ImportFormat,
   mappings: Record<string, string> = {},
 ): ImportPreview {
   const errors: ImportIssue[] = [];
@@ -230,6 +300,8 @@ export function previewImport(
     const issue = (message: string) => errors.push({ row: index + 1, message });
     const warn = (message: string) =>
       warnings.push({ row: index + 1, message });
+    for (const message of row.parsingErrors ?? []) issue(message);
+    for (const message of row.parsingWarnings ?? []) warn(message);
     if (
       [
         row.name,
@@ -259,14 +331,73 @@ export function previewImport(
     )
       issue("Invalid collection date; expected YYYY-MM-DD");
     const key = normalize(row.name);
-    const candidates = [...(names.get(key) ?? [])];
+    const candidates = [
+      ...new Set([
+        ...(names.get(key) ?? []),
+        ...(format === "provider"
+          ? (providerDifferentialNames[key] ?? [])
+          : []),
+      ]),
+    ];
     const mapped = Object.hasOwn(mappings, row.name)
       ? mappings[row.name]
       : aliases[key];
-    row.biomarkerId =
-      row.biomarkerId ??
+    const compatible = candidates.filter((id) => {
+      const candidate = definitions.find((d) => d.id === id);
+      if (!candidate) return false;
+      return !candidate.unit
+        ? !row.unit
+        : !!row.unit &&
+            convert(1, row.unit, candidate.unit, candidate.molecularWeight) !=
+              null;
+    });
+    const nameMatch =
       mapped ??
-      (candidates.length === 1 ? candidates[0] : undefined);
+      (candidates.length === 1
+        ? candidates[0]
+        : compatible.length === 1
+          ? compatible[0]
+          : undefined);
+    if (
+      format === "provider" &&
+      candidates.length > 1 &&
+      !mapped &&
+      compatible.length === 1
+    )
+      warn(
+        "Display name is shared by several biomarkers; matched the only unit-compatible definition",
+      );
+    // Preserve these distinct source observations without claiming clinical equivalence.
+    const sourceSpecificCode =
+      format === "provider" &&
+      isLoincSystem(row.codeSystem) &&
+      normalize(row.name).replace(/\s/g, "") === "omega-3%"
+        ? (
+            {
+              "90908-5": "P-OMEGA3-90908",
+              "90911-9": "P-OMEGA3-90911",
+            } as Record<string, string>
+          )[row.code ?? ""]
+        : undefined;
+    const codeMatch =
+      sourceSpecificCode ??
+      (format === "provider" && row.code && isLoincSystem(row.codeSystem)
+        ? providerLoinc[row.code]
+        : undefined);
+    if (
+      codeMatch &&
+      nameMatch &&
+      codeMatch !== nameMatch &&
+      !sourceSpecificCode
+    )
+      issue(
+        "Provider code and display name map to different biomarkers; explicit source review required",
+      );
+    if (format === "provider" && row.code && !codeMatch)
+      warn(
+        "Provider code has no verified mapping; any match uses only the display name or an explicit user mapping",
+      );
+    row.biomarkerId = row.biomarkerId ?? codeMatch ?? nameMatch;
     if (row.biomarkerId === "S-TSH" && /[µμu]iu\/l$/i.test(row.unit.trim()))
       warn(
         "TSH unit is reported as µIU/L, 1000× smaller than µIU/mL. Verify the original report; no correction has been made.",
@@ -279,7 +410,13 @@ export function previewImport(
           : "Unmatched biomarker; provide an explicit mapping",
       );
     else if (definition.type === "quantitative") {
-      if (!row.unit.trim()) issue("Unit required for quantitative biomarker");
+      if (
+        !row.unit.trim() &&
+        definition.unit?.trim() &&
+        definition.unit !== "1"
+      )
+        issue("Unit required for quantitative biomarker");
+      else if (!row.unit.trim() && definition.unit === "1") row.unit = "1";
       else if (
         definition.unit &&
         convert(1, row.unit, definition.unit, definition.molecularWeight) ==
@@ -297,7 +434,24 @@ export function previewImport(
           "Non-numeric/threshold result preserved verbatim; excluded from numeric trend calculations",
         );
     }
-    if (format !== "native" && row.referenceRange.trim()) {
+    if (format === "provider" && row.referenceRange.trim()) {
+      const range = parseProviderRange(row.referenceRange, row.unit);
+      if (range.error) issue(range.error);
+      if (range.warning) warn(range.warning);
+      row.refMin = range.min;
+      row.refMax = range.max;
+      if (
+        [row.refMin, row.refMax].some(
+          (bound) => bound != null && !Number.isFinite(bound),
+        )
+      )
+        issue("Reference-range bound exceeds supported finite values");
+    }
+    if (
+      format !== "native" &&
+      format !== "provider" &&
+      row.referenceRange.trim()
+    ) {
       const number = "([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))";
       const range = row.referenceRange.match(
         new RegExp(`^\\s*${number}\\s*[-–]\\s*${number}\\s*$`),

@@ -1,0 +1,9 @@
+{
+  "id": "P-BLOOD-GLUCOSE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Blood glucose"
+  },
+  "unit": "mg/dL"
+}

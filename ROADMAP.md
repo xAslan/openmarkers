@@ -10,7 +10,7 @@
 
 ## Phase 2 — Historical imports (implemented; source verification pending)
 
-- Preview history arrays, CSV and native OpenMarkers JSON before applying.
+- Preview history arrays, provider result objects, CSV and native OpenMarkers JSON before applying.
 - Preserve reported values, units, dates and laboratory reference ranges.
 - Detect unmatched biomarkers, ambiguous aliases, duplicates and conflicts.
 - Idempotent transactional apply with provenance; synthetic automated tests.

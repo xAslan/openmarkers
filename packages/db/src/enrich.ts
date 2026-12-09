@@ -5,6 +5,7 @@ import {
   getRelevantCorrelations,
 } from "./analytics";
 import { calculatePhenoAge, getMissingPhenoAgeMarkers } from "./bioage";
+import { resultReference } from "./result-reference";
 import type { UserData } from "./types";
 
 /**
@@ -15,13 +16,17 @@ export function enrichUserData(data: UserData): UserData {
   for (const cat of data.categories) {
     for (const bio of cat.biomarkers) {
       for (const r of bio.results) {
-        const effectiveMin = r.refMin ?? bio.refMin;
-        const effectiveMax = r.refMax ?? bio.refMax;
-        r.outOfRange = isOutOfRange(r.value, effectiveMin, effectiveMax);
+        const range = resultReference(r, bio.refMin, bio.refMax);
+        r.outOfRange =
+          typeof r.value === "number" &&
+          (range.refMin != null || range.refMax != null)
+            ? isOutOfRange(r.value, range.refMin, range.refMax)
+            : undefined;
       }
-      bio.trend = analyzeTrend(bio.results, bio.refMin, bio.refMax);
       const latest = bio.results[bio.results.length - 1];
-      bio.latestOutOfRange = latest?.outOfRange ?? false;
+      const range = resultReference(latest, bio.refMin, bio.refMax);
+      bio.trend = analyzeTrend(bio.results, range.refMin, range.refMax);
+      bio.latestOutOfRange = latest?.outOfRange;
     }
   }
   data.daysSince = daysSinceLastTest(data.categories);

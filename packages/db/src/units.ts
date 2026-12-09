@@ -8,6 +8,16 @@ interface Formula {
 }
 
 const FORMULAS: Formula[] = [
+  { from: "mIU/mL", to: "IU/l", needsMW: false, convert: (v) => v },
+  { from: "µg/mL", to: "µg/dL", needsMW: false, convert: (v) => v * 100 },
+  { from: "mIU/mL", to: "µIU/ml", needsMW: false, convert: (v) => v * 1000 },
+  {
+    from: "ml/min/1.73m²",
+    to: "ml/s/1.73m²",
+    needsMW: false,
+    convert: (v) => v / 60,
+  },
+  { from: "ng/dL", to: "pg/mL", needsMW: false, convert: (v) => v * 10 },
   { from: "x10E3/µL", to: "×10⁹/l", needsMW: false, convert: (v) => v },
   { from: "mIU/L", to: "µIU/ml", needsMW: false, convert: (v) => v },
   { from: "mU/L", to: "µIU/ml", needsMW: false, convert: (v) => v },
@@ -101,19 +111,26 @@ const FORMULAS: Formula[] = [
   { from: "nmol/l", to: "pmol/l", needsMW: false, convert: (v) => v * 1000 },
 ];
 
-function round(value: number): number {
+function round(value: number): number | null {
+  if (!Number.isFinite(value)) return null;
   // Preserve small concentrations/counts; decimal-place rounding can alter them by 40%.
   // Presentation can round further, but converted measurements retain eight significant digits.
   return Number(value.toPrecision(8));
 }
 
-function normalizeUnit(unit: string): string {
+export function normalizeUnit(unit: string): string {
   return unit
     .trim()
+    .replace(/^M\/[uµμ][lL]$/, "x10e6/µl")
     .toLowerCase()
     .replace(/\s+/g, "")
     .replace(/μ/g, "µ")
-    .replace(/u(?=mol|kat|iu|g|l$)/g, "µ");
+    .replace(/\[iu\]/g, "iu")
+    .replace(/\{cells\}/g, "cells")
+    .replace(/u(?=mol|kat|iu|g|l$)/g, "µ")
+    .replace(/^(?:k|thousands|10\*3)\/µl$/, "x10e3/µl")
+    .replace(/^10\*6\/µl$/, "x10e6/µl")
+    .replace(/1\.73\.?m2$/, "1.73m²");
 }
 
 const forwardMap = new Map<string, Formula>();
@@ -129,7 +146,9 @@ export function convert(
   fromUnit: string,
   toUnit: string,
   molecularWeight?: number | null,
+  canonicalUnit?: string | null,
 ): number | null {
+  if (!Number.isFinite(value)) return null;
   const from = normalizeUnit(fromUnit);
   const to = normalizeUnit(toUnit);
 
@@ -151,6 +170,16 @@ export function convert(
     return round(value / oneForward);
   }
 
+  // Only bridge through this biomarker's known canonical unit, never guess a path.
+  if (
+    canonicalUnit &&
+    normalizeUnit(canonicalUnit) !== from &&
+    normalizeUnit(canonicalUnit) !== to
+  ) {
+    const canonical = convert(value, fromUnit, canonicalUnit, molecularWeight);
+    if (canonical != null)
+      return convert(canonical, canonicalUnit, toUnit, molecularWeight);
+  }
   return null;
 }
 
@@ -160,6 +189,7 @@ export function convertRange(
   fromUnit: string,
   toUnit: string,
   molecularWeight?: number | null,
+  canonicalUnit?: string | null,
 ): { refMin: number | null; refMax: number | null } {
   const from = normalizeUnit(fromUnit);
   const to = normalizeUnit(toUnit);
@@ -171,11 +201,13 @@ export function convertRange(
   return {
     refMin:
       refMin != null
-        ? (convert(refMin, fromUnit, toUnit, molecularWeight) ?? refMin)
+        ? (convert(refMin, fromUnit, toUnit, molecularWeight, canonicalUnit) ??
+          refMin)
         : null,
     refMax:
       refMax != null
-        ? (convert(refMax, fromUnit, toUnit, molecularWeight) ?? refMax)
+        ? (convert(refMax, fromUnit, toUnit, molecularWeight, canonicalUnit) ??
+          refMax)
         : null,
   };
 }
@@ -223,6 +255,7 @@ export function convertThreshold(
   fromUnit: string,
   toUnit: string,
   molecularWeight?: number | null,
+  canonicalUnit?: string | null,
 ): string | null {
   const match = value
     .trim()
@@ -235,6 +268,7 @@ export function convertThreshold(
     fromUnit,
     toUnit,
     molecularWeight,
+    canonicalUnit,
   );
   return converted == null ? null : `${match[1]}${converted}`;
 }

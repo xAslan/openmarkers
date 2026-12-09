@@ -1,0 +1,9 @@
+{
+  "id": "P-NRBC",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "NRBC %"
+  },
+  "unit": "/100 WBC"
+}

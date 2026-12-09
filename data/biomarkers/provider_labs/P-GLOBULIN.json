@@ -1,0 +1,9 @@
+{
+  "id": "P-GLOBULIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Globulin"
+  },
+  "unit": "g/dL"
+}

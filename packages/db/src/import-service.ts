@@ -14,7 +14,7 @@ import { importDataSchema } from "./validation";
 
 export type ImportRequest = {
   profileId: number;
-  format: "history" | "csv" | "native";
+  format: "history" | "csv" | "native" | "provider";
   input: unknown;
   sourceName: string;
   mappings?: Record<string, string>;
@@ -217,20 +217,40 @@ export async function applyReviewedImport(
         })
         .onConflictDoNothing();
     }
-    // Native exports already carry canonical source documents; wrapping them again
-    // would grow nested medical payloads on every export/import cycle.
-    if (importedDocuments.length === 0)
+    // Audit any newly applied native measurements even when prior source documents
+    // accompany them. Strip that document collection to avoid recursive nesting.
+    if (importedDocuments.length === 0 || inserts.length > 0) {
+      const auditInput =
+        request.format === "native"
+          ? Object.fromEntries(
+              Object.entries(request.input as Record<string, unknown>).filter(
+                ([key]) => key !== "importDocuments",
+              ),
+            )
+          : request.input;
+      const auditRequest = { ...request, input: auditInput };
+      const canonical = JSON.stringify(auditRequest, (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(
+              Object.entries(value).sort(([a], [b]) => a.localeCompare(b)),
+            )
+          : value,
+      );
       await tx
         .insert(importDocuments)
         .values({
           profileId: profile.id,
-          digest: digest(request),
+          digest:
+            request.format === "native"
+              ? createHash("sha256").update(canonical).digest("hex")
+              : digest(request),
           format: request.format,
           sourceName: request.sourceName,
-          payload: JSON.stringify(request.input),
+          payload: JSON.stringify(auditInput),
           mappings: JSON.stringify(request.mappings ?? {}),
         })
         .onConflictDoNothing();
+    }
     return {
       inserted: inserts.length,
       duplicates: preview.duplicateCount,

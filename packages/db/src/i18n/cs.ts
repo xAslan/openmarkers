@@ -143,8 +143,7 @@ const cs: TranslationData = {
     uploadHint:
       "Nejlepší výsledky s jednou návštěvou laboratoře. Velké zprávy s mnoha daty mohou ztratit některé hodnoty.",
     uploadCreditsAvailable: "skenů laboratorních zpráv k dispozici",
-    uploadCreditsUnlimited:
-      "Neomezené skeny laboratorních zpráv k dispozici",
+    uploadCreditsUnlimited: "Neomezené skeny laboratorních zpráv k dispozici",
     uploadCreditsRequired:
       "Skenování laboratorní zprávy vyžaduje kredity. Kupte kredity nebo zadejte hodnoty ručně.",
     uploadChooseFile: "Vybrat soubor",
@@ -333,6 +332,7 @@ const cs: TranslationData = {
     openProfilesDesc: "Lidé, kteří sdílejí svá data veřejně.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Základní biochemie",
       description:
