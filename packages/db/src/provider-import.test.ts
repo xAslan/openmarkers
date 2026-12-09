@@ -192,7 +192,16 @@ test("distinct source-coded Omega-3 observations never collapse into the generic
 });
 
 test("ratio and titer strings are never truncated to an apparent numeric measurement", () => {
-  for (const value of ["1:80", "4.5:1", "1/80", "4.5 : 1"]) {
+  for (const value of [
+    "1:80",
+    "4.5:1",
+    "1/80",
+    "4.5 : 1",
+    "1 : 80 speckled",
+    "1:80 speckled",
+    "1 / 160 homogeneous",
+    "1/160 homogeneous",
+  ]) {
     const p = previewImport(
       [{ display: "ANA", effective: "2030-01-01", value }],
       "provider",

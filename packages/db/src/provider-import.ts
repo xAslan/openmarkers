@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { getAllBiomarkers } from "./biomarkerRegistry";
 import type { ImportRow } from "./import-preview";
 import { normalizeUnit } from "./units";
 
@@ -81,9 +82,20 @@ export function providerRows(input: unknown): ImportRow[] {
       );
     }
     const reported = String(record.value).trim();
-    const ratioOrTiter = new RegExp(`^${NUMBER}\\s*[:/]\\s*${NUMBER}$`).test(
-      reported,
-    );
+    // A slash may introduce a real count unit (for example /100 WBC).
+    // Exempt only complete registered units; preserve annotated titers verbatim.
+    const slashSuffix = reported.match(new RegExp(`^${NUMBER}\\s*(/.*)$`))?.[1];
+    const registeredSlashUnit =
+      slashSuffix != null &&
+      getAllBiomarkers().some(
+        (marker) =>
+          marker.unit?.startsWith("/") &&
+          normalizeUnit(marker.unit) === normalizeUnit(slashSuffix),
+      );
+    const ratioOrTiter =
+      new RegExp(`^${NUMBER}\\s*:`).test(reported) ||
+      (!registeredSlashUnit &&
+        new RegExp(`^${NUMBER}\\s*/\\s*${NUMBER}`).test(reported));
     if (ratioOrTiter) {
       row.value = reported;
       row.parsingWarnings!.push(

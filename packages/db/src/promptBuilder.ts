@@ -170,9 +170,13 @@ export function buildPrompt(
       lines.push(`- ${tBio(bio.id, "name")} (${bio.id}):`);
       for (const result of bio.results) {
         const range = promptRange(bio, result);
-        // Display values, including thresholds, use the marker display unit.
+        // Converted values use the display unit; unchanged text retains its reported unit.
         // Quarantined strings already include their unit and have no marker unit.
-        const valueUnit = bio.unit;
+        const valueUnit =
+          typeof result.value === "number" ||
+          result.value !== result.reportedValue
+            ? bio.unit
+            : (result.reportedUnit ?? bio.unit);
         lines.push(
           `  - ${result.date}: ${fmtVal(result.value)} ${valueUnit || ""} [${range.status}; ${range.text}]`,
         );

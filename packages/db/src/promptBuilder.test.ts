@@ -168,3 +168,34 @@ test("manual baseline and adjusted bounds never claim laboratory extraction", ()
   expect(prompt).not.toContain("Original extraction:");
   expect(prompt).not.toContain("Originally supplied laboratory range:");
 });
+
+test("unchanged interval text retains its reported unit instead of the display unit", () => {
+  const prompt = buildPrompt(
+    {
+      ...data,
+      categories: [
+        {
+          id: "synthetic",
+          biomarkers: [
+            {
+              id: "interval",
+              unit: "nmol/L",
+              results: [
+                {
+                  date: "2030-01-15",
+                  value: "5-10",
+                  reportedValue: "5-10",
+                  reportedUnit: "ng/dL",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    makeI18n("en"),
+    "en",
+  );
+  expect(prompt).toContain("5-10 ng/dL [UNCLASSIFIED");
+  expect(prompt).not.toContain("5-10 nmol/L");
+});
