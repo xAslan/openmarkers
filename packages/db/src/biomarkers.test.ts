@@ -19,12 +19,12 @@ const compactRef = buildCompactReference();
 const mwMap = buildMolecularWeightMap();
 
 describe("biomarker registry", () => {
-  test("loads 140 biomarkers", () => {
-    expect(allBiomarkers.length).toBe(140);
+  test("loads 202 biomarkers", () => {
+    expect(allBiomarkers.length).toBe(202);
   });
 
-  test("has 14 categories", () => {
-    expect(categoryIds.length).toBe(14);
+  test("has 15 categories", () => {
+    expect(categoryIds.length).toBe(15);
   });
 
   test("no duplicate IDs", () => {
@@ -56,7 +56,7 @@ describe("biomarker registry", () => {
   });
 
   test("compact reference has all biomarkers", () => {
-    expect(Object.keys(compactRef).length).toBe(140);
+    expect(Object.keys(compactRef).length).toBe(202);
   });
 
   test("molecular weight map has entries", () => {
@@ -202,8 +202,37 @@ describe("hematocrit % ↔ l/l", () => {
 describe("translations coverage", () => {
   for (const lang of ["en", "cs", "ru", "is"]) {
     const count = allBiomarkers.filter((b) => b.name[lang]).length;
-    test(`${lang}: ${count}/140 names (>95%)`, () => {
+    test(`${lang}: ${count}/142 names (>95%)`, () => {
       expect(count).toBeGreaterThan(133);
     });
   }
+});
+
+describe("additional provider laboratory catalog", () => {
+  test("provider-specific markers have no inferred clinical defaults or conversions", () => {
+    const markers = getBiomarkersByCategory("provider_labs");
+    expect(markers).toHaveLength(60);
+    for (const marker of markers) {
+      expect(marker.id.startsWith("P-")).toBe(true);
+      expect(marker.refRanges).toBeUndefined();
+      expect(marker.description).toBeUndefined();
+      expect(marker.molecularWeight).toBeUndefined();
+      expect(marker.conventionalUnit).toBeUndefined();
+    }
+  });
+  test("unitless and qualitative records do not invent a unit", () => {
+    for (const id of [
+      "P-AA-EPA",
+      "P-ALBUMIN-GLOBULIN",
+      "P-OMEGA6-3",
+      "P-ANA",
+      "P-URINE-RBC",
+      "P-URINE-WBC",
+    ]) {
+      expect(getBiomarkerById(id)?.unit).toBeUndefined();
+    }
+    expect(getBiomarkerById("P-BUN")?.unit).toBe("mg/dL");
+    expect(getBiomarkerById("P-EGFR")?.unit).toBe("mL/min/1.73m2");
+    expect(getBiomarkerById("P-OMEGA3")?.name.en).toBe("Omega-3 %");
+  });
 });

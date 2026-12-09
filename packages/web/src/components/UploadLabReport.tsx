@@ -37,17 +37,6 @@ interface ExtractedResult {
   suspicious?: boolean;
 }
 
-interface ExtractedData {
-  user: { name: string; dateOfBirth?: string; sex?: string };
-  categories: {
-    id: string;
-    biomarkers: {
-      id: string;
-      results: { date: string; value: number | string }[];
-    }[];
-  }[];
-}
-
 interface UploadLabReportProps {
   i18n: I18n;
   profileId: number;
@@ -117,7 +106,7 @@ export default function UploadLabReport({
           fileName: file.name,
         });
 
-        const data = response.data as ExtractedData;
+        const data = response.data;
         const units = response.units || {};
         const suspiciousMap = response.suspicious || {};
         setCategoryMap(response.categoryMap || {});

@@ -1,3 +1,4 @@
+import { resultReference } from "./result-reference";
 import type {
   BiomarkerResult,
   Category,
@@ -135,8 +136,8 @@ export function getDateSnapshot(
     for (const bio of cat.biomarkers) {
       const result = bio.results.find((r) => r.date === date);
       if (result) {
-        const effectiveRefMin = result.refMin ?? bio.refMin;
-        const effectiveRefMax = result.refMax ?? bio.refMax;
+        const { refMin: effectiveRefMin, refMax: effectiveRefMax } =
+          resultReference(result, bio.refMin, bio.refMax);
         items.push({
           categoryId: cat.id,
           biomarkerId: bio.id,
@@ -144,11 +145,9 @@ export function getDateSnapshot(
           refMin: effectiveRefMin,
           refMax: effectiveRefMax,
           value: result.value,
-          outOfRange: isOutOfRange(
-            result.value,
-            effectiveRefMin,
-            effectiveRefMax,
-          ),
+          outOfRange: typeof result.value === "number" && Number.isFinite(result.value) && (effectiveRefMin != null || effectiveRefMax != null)
+            ? isOutOfRange(result.value, effectiveRefMin, effectiveRefMax)
+            : undefined,
         });
       }
     }
@@ -192,10 +191,16 @@ export function compareDates(
         delta = v2 - v1;
         deltaPct = v1 !== 0 ? (delta / Math.abs(v1)) * 100 : null;
       }
-      const ref1Min = r1?.refMin ?? bio.refMin;
-      const ref1Max = r1?.refMax ?? bio.refMax;
-      const ref2Min = r2?.refMin ?? bio.refMin;
-      const ref2Max = r2?.refMax ?? bio.refMax;
+      const { refMin: ref1Min, refMax: ref1Max } = resultReference(
+        r1,
+        bio.refMin,
+        bio.refMax,
+      );
+      const { refMin: ref2Min, refMax: ref2Max } = resultReference(
+        r2,
+        bio.refMin,
+        bio.refMax,
+      );
       rows.push({
         categoryId: cat.id,
         biomarkerId: bio.id,

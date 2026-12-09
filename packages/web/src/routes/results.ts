@@ -10,30 +10,32 @@ import { z } from "zod";
 
 import { json, error, parseBody, isResponse } from "./_shared.ts";
 
-const resultCreateSchema = z.object({
+export const resultCreateSchema = z.object({
   profile_id: z.number().int().positive(),
   biomarker_id: z.string().min(1).max(200),
   date: z.string().date(),
-  value: z.union([z.number(), z.string().min(1).max(200)]),
+  value: z.union([z.number().finite(), z.string().min(1).max(500)]),
   ref_min: z.number().nullish(),
   ref_max: z.number().nullish(),
-  unit: z.string().max(50).nullish(),
+  unit: z.string().max(500).nullish(),
 });
 
-const resultUpdateSchema = z
+export const resultUpdateSchema = z
   .object({
     date: z.string().date().optional(),
-    value: z.union([z.number(), z.string().min(1).max(200)]).optional(),
+    value: z
+      .union([z.number().finite(), z.string().min(1).max(500)])
+      .optional(),
     ref_min: z.number().nullish(),
     ref_max: z.number().nullish(),
-    unit: z.string().max(50).nullish(),
+    unit: z.string().max(500).nullish(),
   })
   .refine(
     (data) => Object.keys(data).length > 0,
     "At least one field is required",
   );
 
-const batchResultsSchema = z.object({
+export const batchResultsSchema = z.object({
   profile_id: z.number().int().positive(),
   date: z.string().date(),
   entries: z
@@ -41,10 +43,10 @@ const batchResultsSchema = z.object({
       z.object({
         biomarker_id: z.string().min(1).max(200),
         category_id: z.string().min(1).max(200).optional(),
-        value: z.union([z.number(), z.string().min(1).max(200)]),
+        value: z.union([z.number().finite(), z.string().min(1).max(500)]),
         ref_min: z.number().nullish(),
         ref_max: z.number().nullish(),
-        unit: z.string().max(50).nullish(),
+        unit: z.string().max(500).nullish(),
       }),
     )
     .min(1)

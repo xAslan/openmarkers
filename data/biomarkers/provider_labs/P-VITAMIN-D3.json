@@ -1,0 +1,9 @@
+{
+  "id": "P-VITAMIN-D3",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Vitamin D3"
+  },
+  "unit": "ng/mL"
+}

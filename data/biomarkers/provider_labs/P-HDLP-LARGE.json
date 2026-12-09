@@ -1,0 +1,9 @@
+{
+  "id": "P-HDLP-LARGE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "HDL-P large"
+  },
+  "unit": "nmol/L"
+}

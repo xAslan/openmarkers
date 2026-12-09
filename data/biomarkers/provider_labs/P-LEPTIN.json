@@ -1,0 +1,9 @@
+{
+  "id": "P-LEPTIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Leptin"
+  },
+  "unit": "ng/mL"
+}

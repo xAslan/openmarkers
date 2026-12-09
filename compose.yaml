@@ -1,0 +1,58 @@
+name: openmarkers
+services:
+  storage-init:
+    image: alpine:3.22
+    user: "0:0"
+    command: [sh, -c, "chown 1001:1001 /health-data && chmod 700 /health-data"]
+    volumes:
+      - ${HEALTH_DATA_DIR:-${HOME}/HealthData/openmarkers}/app:/health-data
+    restart: "no"
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: openmarkers
+      POSTGRES_USER: openmarkers
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-container-only}
+    volumes:
+      - ${HEALTH_DATA_DIR:-${HOME}/HealthData/openmarkers}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U openmarkers -d openmarkers"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://openmarkers:${POSTGRES_PASSWORD:-local-container-only}@db:5432/openmarkers
+      AUTH_MODE: local
+      HOST: 0.0.0.0
+      APP_ORIGIN: http://localhost:${PORT:-3000}
+      HEALTH_DATA_DIR: /health-data
+      LOCAL_AUTH_PASSWORD: ${LOCAL_AUTH_PASSWORD:-}
+      LOCAL_AUTH_EMAIL: ${LOCAL_AUTH_EMAIL:-owner@localhost}
+      LOCAL_MCP_TOKEN: ${LOCAL_MCP_TOKEN:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:${PORT:-3000}}
+      PORT: 3000
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    volumes:
+      - ${HEALTH_DATA_DIR:-${HOME}/HealthData/openmarkers}/app:/health-data
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          CMD,
+          bun,
+          -e,
+          'const r=await fetch("http://localhost:3000/api/health");process.exit(r.ok?0:1)',
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped

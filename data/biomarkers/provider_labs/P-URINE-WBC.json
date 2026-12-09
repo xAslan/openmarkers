@@ -1,0 +1,8 @@
+{
+  "id": "P-URINE-WBC",
+  "category": "provider_labs",
+  "type": "qualitative",
+  "name": {
+    "en": "White blood cells, Urine"
+  }
+}

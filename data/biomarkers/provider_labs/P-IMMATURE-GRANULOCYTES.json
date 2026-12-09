@@ -1,0 +1,9 @@
+{
+  "id": "P-IMMATURE-GRANULOCYTES",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Immature granulocytes %"
+  },
+  "unit": "%"
+}

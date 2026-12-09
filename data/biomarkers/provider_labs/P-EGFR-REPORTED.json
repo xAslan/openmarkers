@@ -1,0 +1,9 @@
+{
+  "id": "P-EGFR-REPORTED",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "eGFR (reported mL/min/1.73)"
+  },
+  "unit": "mL/min/1.73"
+}

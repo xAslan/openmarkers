@@ -1,0 +1,9 @@
+{
+  "id": "P-CARBON-DIOXIDE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Carbon dioxide"
+  },
+  "unit": "mmol/L"
+}

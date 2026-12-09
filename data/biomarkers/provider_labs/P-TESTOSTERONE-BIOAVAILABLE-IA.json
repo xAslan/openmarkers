@@ -1,0 +1,9 @@
+{
+  "id": "P-TESTOSTERONE-BIOAVAILABLE-IA",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Bioavailable Testosterone by Immunoassay"
+  },
+  "unit": "ng/dL"
+}

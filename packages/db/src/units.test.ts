@@ -1,6 +1,7 @@
 import { describe, test, expect } from "bun:test";
 
 import { UnitSystem } from "./types";
+import { convertThreshold } from "./units";
 import { convert, convertRange, canConvert, getDisplayUnit } from "./units";
 
 describe("convert", () => {
@@ -138,10 +139,10 @@ describe("convert", () => {
   });
 
   describe("rounding", () => {
-    test("rounds to 2 decimal places", () => {
+    test("preserves significant figures rather than rounding concentrations to decimal places", () => {
       const result = convert(7.1, "mmol/l", "mg/dL", 386.65);
-      // 7.1 * 386.65 / 10 = 274.5215 → 274.52
-      expect(result).toBe(274.52);
+      // 7.1 * 386.65 / 10 = 274.5215
+      expect(result).toBe(274.5215);
     });
   });
 
@@ -240,4 +241,56 @@ describe("getDisplayUnit", () => {
     expect(getDisplayUnit("µkat/l", "U/L", UnitSystem.SI)).toBeNull();
     expect(getDisplayUnit("%", null, UnitSystem.SI)).toBeNull();
   });
+});
+
+describe("reported blood count and low concentration units", () => {
+  test("count units have exact dimensional conversions", () => {
+    expect(convert(1250, "cells/µL", "×10⁹/l")).toBe(1.25);
+    expect(convert(5, "thousands/uL", "×10⁹/l")).toBe(5);
+    expect(convert(4.5, "x10E6/µL", "×10¹²/l")).toBe(4.5);
+  });
+  test("reported µIU/L is not silently reinterpreted as µIU/mL", () => {
+    expect(convert(2, "µIU/L", "µIU/ml")).toBe(0.002);
+    expect(convert(0.002, "µIU/ml", "µIU/L")).toBe(2);
+  });
+});
+
+test("threshold display conversion preserves comparator and stays non-numeric", () => {
+  expect(
+    Number(convertThreshold("<5", "ng/dL", "nmol/l", 288.42)!.slice(1)),
+  ).toBeCloseTo(50 / 288.42, 7);
+  expect(
+    Number(convertThreshold(">90", "mg/dL", "mmol/l", 180.16)!.slice(1)),
+  ).toBeCloseTo(900 / 180.16, 7);
+  expect(
+    convertThreshold("Not detected", "ng/dL", "nmol/l", 288.42),
+  ).toBeNull();
+});
+
+test("small counts and hormone concentrations retain significant digits", () => {
+  expect(convert(15, "cells/µL", "×10⁹/l")).toBe(0.015);
+  expect(convert(25, "cells/µL", "×10⁹/l")).toBe(0.025);
+  expect(convert(35, "cells/µL", "×10⁹/l")).toBe(0.035);
+  expect(convert(7, "µIU/L", "µIU/ml")).toBe(0.007);
+});
+test("common ASCII and micro-symbol unit aliases retain their dimensional meaning", () => {
+  expect(convert(15, "cells/uL", "×10⁹/l")).toBe(0.015);
+  expect(convert(4.5, "x10E6/uL", "×10¹²/l")).toBe(4.5);
+  expect(convert(5, "thousands/µL", "×10⁹/l")).toBe(5);
+  expect(convert(5, "x10E3/uL", "×10⁹/l")).toBe(5);
+  expect(convert(2, "mIU/L", "µIU/ml")).toBe(2);
+  expect(convert(2, "mU/L", "µIU/ml")).toBe(2);
+});
+
+test("free testosterone mass units convert directly and through its canonical unit", () => {
+  expect(convert(5, "ng/dL", "pg/mL", 288.42)).toBe(50);
+  expect(convert(50, "pg/mL", "ng/dL", 288.42)).toBe(5);
+  expect(convertRange(2, 10, "ng/dL", "pg/mL", 288.42)).toEqual({
+    refMin: 20,
+    refMax: 100,
+  });
+  expect(convert(5, "ng/dL", "pmol/l", 288.42)).toBeCloseTo(50000 / 288.42, 5);
+  expect(convert(1500, "cells/µL", "thousands/uL", null, "×10⁹/l")).toBe(1.5);
+  expect(convert(5, "unsupported", "pg/mL", 288.42, "pmol/l")).toBeNull();
+  expect(convert(Infinity, "pg/mL", "pg/mL")).toBeNull();
 });

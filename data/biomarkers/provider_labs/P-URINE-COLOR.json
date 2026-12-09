@@ -1,0 +1,8 @@
+{
+  "id": "P-URINE-COLOR",
+  "category": "provider_labs",
+  "type": "qualitative",
+  "name": {
+    "en": "Urine color"
+  }
+}

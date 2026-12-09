@@ -1,0 +1,9 @@
+{
+  "id": "P-PSA-FREE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "PSA, Free"
+  },
+  "unit": "ng/mL"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "P-URINE-RBC",
+  "category": "provider_labs",
+  "type": "qualitative",
+  "name": {
+    "en": "Red blood cells, Urine"
+  }
+}

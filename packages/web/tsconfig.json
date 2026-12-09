@@ -13,7 +13,10 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true,
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["bun-types"]
   },
   "include": ["src", "vite-env.d.ts"]
 }

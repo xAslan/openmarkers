@@ -1,0 +1,9 @@
+{
+  "id": "P-EPA",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "EPA %"
+  },
+  "unit": "%"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "P-EGFR",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "eGFR"
+  },
+  "unit": "mL/min/1.73m2"
+}

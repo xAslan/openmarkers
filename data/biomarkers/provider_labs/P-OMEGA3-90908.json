@@ -1,0 +1,9 @@
+{
+  "id": "P-OMEGA3-90908",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Omega-3 % (provider code 90908-5)"
+  },
+  "unit": "%"
+}

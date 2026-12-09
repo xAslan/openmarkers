@@ -1,0 +1,9 @@
+{
+  "id": "P-INSULIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Insulin"
+  },
+  "unit": "u[IU]/mL"
+}

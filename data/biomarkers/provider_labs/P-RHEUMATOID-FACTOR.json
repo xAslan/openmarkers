@@ -1,0 +1,9 @@
+{
+  "id": "P-RHEUMATOID-FACTOR",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Rheumatoid factor"
+  },
+  "unit": "[IU]/mL"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "P-OMEGA3",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Omega-3 %"
+  },
+  "unit": "%"
+}

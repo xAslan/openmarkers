@@ -20,7 +20,10 @@ export function registerExportProfileData(
     async ({ profile_id }) => {
       const data = await exportProfileData(profile_id, authUserId);
       if (!data) return mcpError("Profile not found");
-      return mcpJson(data);
+      // MCP receives structured results, never the complete uploaded source documents.
+      const { importDocuments: _sourceDocuments, ...structured } =
+        data as Record<string, unknown>;
+      return mcpJson(structured);
     },
   );
 }

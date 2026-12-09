@@ -1,0 +1,9 @@
+{
+  "id": "P-IGF1-Z-SCORE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "IGF-1 Z Score"
+  },
+  "unit": "S.D."
+}

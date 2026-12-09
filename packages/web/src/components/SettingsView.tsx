@@ -15,7 +15,7 @@ import {
   Link,
   CreditCard,
 } from "lucide-react";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -27,10 +27,20 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { track, Event } from "../lib/analytics.ts";
 import { api, type ProfileSummary } from "../lib/api.ts";
-import { authClient } from "../lib/auth-client.ts";
+import { authClient, usesLocalAuth } from "../lib/auth-client.ts";
 import { errorMessage } from "../lib/utils.ts";
 import type { I18n } from "../types.ts";
 import { Sex, UnitSystem } from "../types.ts";
+
+function useLocalMode() {
+  const [local, setLocal] = useState(true);
+  useEffect(() => {
+    void usesLocalAuth()
+      .then(setLocal)
+      .catch(() => setLocal(true));
+  }, []);
+  return local;
+}
 
 interface SettingsViewProps {
   i18n: I18n;
@@ -58,6 +68,7 @@ export default function SettingsView({
   onCreateProfile,
   onImport,
 }: SettingsViewProps) {
+  const localMode = useLocalMode();
   const { t } = i18n;
 
   return (
@@ -65,7 +76,7 @@ export default function SettingsView({
       <h1 className="text-2xl font-bold text-foreground">{t("settings")}</h1>
 
       <UnitSystemSection t={t} onUpdated={onProfileUpdated} />
-      <AiUsageSection t={t} />
+      {!localMode && <AiUsageSection t={t} />}
       <ProfilesSection
         t={t}
         profiles={profiles}
@@ -76,8 +87,8 @@ export default function SettingsView({
         onCreateProfile={onCreateProfile}
       />
       {onImport && <ImportSection t={t} onImport={onImport} />}
-      <CliSection t={t} />
-      <McpSection t={t} />
+      {!localMode && <CliSection t={t} />}
+      {!localMode && <McpSection t={t} />}
       <AccountSection t={t} authEmail={authEmail} />
       <DangerZoneSection t={t} onDeleteAccount={onDeleteAccount} />
     </div>
@@ -167,6 +178,7 @@ function ProfileRow({
   onMoveUp?: () => void;
   onMoveDown?: () => void;
 }) {
+  const localMode = useLocalMode();
   const [editing, setEditing] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [name, setName] = useState(profile.name);
@@ -281,7 +293,7 @@ function ProfileRow({
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium text-foreground truncate">
             {profile.name}
-            {profile.isPublic && (
+            {!localMode && profile.isPublic && (
               <Globe className="w-3 h-3 inline ml-1.5 text-emerald-500" />
             )}
           </div>
@@ -291,14 +303,16 @@ function ProfileRow({
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button
-            variant={showShare ? "default" : "outline"}
-            size="icon-sm"
-            onClick={() => setShowShare(!showShare)}
-            title={t("shareProfile")}
-          >
-            <Link className="w-4 h-4" />
-          </Button>
+          {!localMode && (
+            <Button
+              variant={showShare ? "default" : "outline"}
+              size="icon-sm"
+              onClick={() => setShowShare(!showShare)}
+              title={t("shareProfile")}
+            >
+              <Link className="w-4 h-4" />
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon-sm"
@@ -347,7 +361,7 @@ function ProfileRow({
           )}
         </div>
       </div>
-      {showShare && (
+      {!localMode && showShare && (
         <ShareProfileSection profile={profile} t={t} onUpdated={onUpdated} />
       )}
     </div>
@@ -633,14 +647,28 @@ function AccountSection({
   t: (key: string) => string;
   authEmail: string | null;
 }) {
+  const localMode = useLocalMode();
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("settingsAccount")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <ChangeEmailForm t={t} currentEmail={authEmail} />
-        <ChangePasswordForm t={t} />
+        {localMode ? (
+          <div className="text-sm space-y-2">
+            <p>{authEmail}</p>
+            <p className="text-muted-foreground">
+              This account is stored locally. For password recovery or account
+              changes, follow the account recovery instructions in
+              SELF_HOSTING.md.
+            </p>
+          </div>
+        ) : (
+          <>
+            <ChangeEmailForm t={t} currentEmail={authEmail} />
+            <ChangePasswordForm t={t} />
+          </>
+        )}
       </CardContent>
     </Card>
   );

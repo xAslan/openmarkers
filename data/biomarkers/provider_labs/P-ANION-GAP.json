@@ -1,0 +1,9 @@
+{
+  "id": "P-ANION-GAP",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Anion Gap"
+  },
+  "unit": "mmol/L"
+}

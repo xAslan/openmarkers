@@ -10,6 +10,7 @@ import { calculatePhenoAge, getMissingPhenoAgeMarkers } from "./bioage";
 import { makeI18n } from "./i18n";
 import { getProfileData, getRawProfileData } from "./index";
 import { buildPrompt } from "./promptBuilder";
+import { resultReference } from "./result-reference";
 import type {
   BiomarkerTrend,
   SnapshotItem,
@@ -52,7 +53,8 @@ export async function getTrendsForProfile(
     if (opts?.category_id && cat.id !== opts.category_id) continue;
     for (const bio of cat.biomarkers) {
       if (opts?.biomarker_id && bio.id !== opts.biomarker_id) continue;
-      const trend = analyzeTrend(bio.results, bio.refMin, bio.refMax);
+      const range = resultReference(bio.results.at(-1), bio.refMin, bio.refMax);
+      const trend = analyzeTrend(bio.results, range.refMin, range.refMax);
       if (!trend) continue;
       const latest = bio.results[bio.results.length - 1];
       trends.push({

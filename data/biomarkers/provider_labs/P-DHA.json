@@ -1,0 +1,9 @@
+{
+  "id": "P-DHA",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "DHA %"
+  },
+  "unit": "%"
+}

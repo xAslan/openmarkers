@@ -1,0 +1,9 @@
+{
+  "id": "P-LDL-PEAK-SIZE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "LDL peak size"
+  },
+  "unit": "Ao"
+}

@@ -30,7 +30,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeI18n } from "../i18n.ts";
 import { track, Event } from "../lib/analytics.ts";
 import { api } from "../lib/api.ts";
-import { authClient } from "../lib/auth-client.ts";
+import { authClient, usesLocalAuth } from "../lib/auth-client.ts";
 import { errorMessage } from "../lib/utils.ts";
 import type { UserData, Route } from "../types.ts";
 import { Sex } from "../types.ts";
@@ -39,10 +39,21 @@ import CategoryView from "./CategoryView.tsx";
 import ComparisonView from "./ComparisonView.tsx";
 import Dashboard from "./Dashboard.tsx";
 import Loading from "./Loading.tsx";
+import ReviewedImport from "./ReviewedImport.tsx";
 import SettingsView from "./SettingsView.tsx";
 import Sidebar from "./Sidebar.tsx";
 import TimelineView from "./TimelineView.tsx";
 import UploadLabReport from "./UploadLabReport.tsx";
+
+function useLocalMode() {
+  const [local, setLocal] = useState(true);
+  useEffect(() => {
+    void usesLocalAuth()
+      .then(setLocal)
+      .catch(() => {});
+  }, []);
+  return local;
+}
 
 interface ImportData {
   user: { name: string };
@@ -85,6 +96,8 @@ export default function DashboardPage({
   authEmail,
   onSignOut,
 }: DashboardPageProps) {
+  const localMode = useLocalMode();
+  const [reviewFile, setReviewFile] = useState<File | null>(null);
   const queryClient = useQueryClient();
   const i18n = useMemo(() => makeI18n(lang), [lang]);
 
@@ -219,11 +232,7 @@ export default function DashboardPage({
   useEffect(() => {
     const url = new URL(window.location.href);
     const result = url.searchParams.get("checkout");
-    if (
-      result !== "success" &&
-      result !== "cancelled" &&
-      result !== "failed"
-    ) {
+    if (result !== "success" && result !== "cancelled" && result !== "failed") {
       return;
     }
 
@@ -249,6 +258,14 @@ export default function DashboardPage({
 
   const handleImport = useCallback(
     async (file: File) => {
+      if (localMode) {
+        if (!activeProfileId) {
+          alert("Create a health profile before importing results.");
+          return;
+        }
+        setReviewFile(file);
+        return;
+      }
       setImporting(true);
       try {
         const text = await file.text();
@@ -286,7 +303,7 @@ export default function DashboardPage({
         setImporting(false);
       }
     },
-    [i18n, queryClient, navigateTo],
+    [i18n, queryClient, navigateTo, localMode, activeProfileId],
   );
 
   const confirmImport = useCallback(() => {
@@ -487,6 +504,28 @@ export default function DashboardPage({
           </div>
         </SidebarInset>
       </SidebarProvider>
+      {reviewFile && activeProfileId && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReviewFile(null);
+          }}
+        >
+          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-auto">
+            <DialogHeader>
+              <DialogTitle>Review laboratory import</DialogTitle>
+            </DialogHeader>
+            <ReviewedImport
+              profileId={activeProfileId}
+              initialFile={reviewFile}
+              onImported={() => {
+                setReviewFile(null);
+                handleResultMutate();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog
         open={!!importPending}
         onOpenChange={(open) => {
@@ -546,16 +585,27 @@ export default function DashboardPage({
             <DialogHeader>
               <DialogTitle>{i18n.t("addYourData")}</DialogTitle>
             </DialogHeader>
-            <UploadLabReport
-              i18n={i18n}
-              profileId={addDataProfileId}
-              onImported={() => {
-                const pid = addDataProfileId;
-                setAddDataProfileId(null);
-                switchToProfile(pid);
-              }}
-              onActiveChange={setDialogUploadActive}
-            />
+            {localMode ? (
+              <ReviewedImport
+                profileId={addDataProfileId}
+                onImported={() => {
+                  const pid = addDataProfileId;
+                  setAddDataProfileId(null);
+                  switchToProfile(pid);
+                }}
+              />
+            ) : (
+              <UploadLabReport
+                i18n={i18n}
+                profileId={addDataProfileId}
+                onImported={() => {
+                  const pid = addDataProfileId;
+                  setAddDataProfileId(null);
+                  switchToProfile(pid);
+                }}
+                onActiveChange={setDialogUploadActive}
+              />
+            )}
             {!dialogUploadActive && (
               <>
                 <div className="flex items-center gap-3 mt-2">
@@ -635,9 +685,7 @@ function CheckoutResultDialog({
                 : t("checkoutIncompleteTitle")}
             </DialogTitle>
             <DialogDescription>
-              {success
-                ? t("checkoutSuccessDesc")
-                : t("checkoutIncompleteDesc")}
+              {success ? t("checkoutSuccessDesc") : t("checkoutIncompleteDesc")}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -671,6 +719,7 @@ function GettingStarted({
   defaultShowCreate?: boolean;
 }) {
   const { t } = i18n;
+  const localMode = useLocalMode();
   const [showCreate, setShowCreate] = useState(defaultShowCreate);
   const [uploadActive, setUploadActive] = useState(false);
   useEffect(() => {
@@ -783,12 +832,19 @@ function GettingStarted({
         </p>
       </div>
 
-      <UploadLabReport
-        i18n={i18n}
-        profileId={activeProfileId}
-        onImported={() => onCreated(activeProfileId)}
-        onActiveChange={setUploadActive}
-      />
+      {localMode && activeProfileId ? (
+        <ReviewedImport
+          profileId={activeProfileId}
+          onImported={() => onCreated(activeProfileId)}
+        />
+      ) : (
+        <UploadLabReport
+          i18n={i18n}
+          profileId={activeProfileId}
+          onImported={() => onCreated(activeProfileId)}
+          onActiveChange={setUploadActive}
+        />
+      )}
 
       {!uploadActive && (
         <>
@@ -826,7 +882,7 @@ function GettingStarted({
   );
 }
 
-const SCHEMA_URL = "https://openmarkers.app/schema.json";
+const SCHEMA_URL = "/schema.json";
 
 const AI_PROMPT = `I have lab/blood test results that I need to convert into a specific JSON format for the OpenMarkers app.
 

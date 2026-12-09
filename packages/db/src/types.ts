@@ -63,6 +63,30 @@ export interface ProfileSummary {
 }
 
 export interface BiomarkerResult {
+  reportedValue?: string;
+  reportedUnit?: string;
+  sourceRecord?: {
+    kind?: "manual-baseline";
+    original?: unknown;
+    unit?: string;
+    value?: string;
+    date?: string;
+    manualEdit?: {
+      changedAt: string;
+      fields: string[];
+      rangeStatus: "retained" | "converted" | "replaced" | "unavailable";
+      rangeUnit: string | null;
+      referenceRange?: string;
+    };
+    verification?: {
+      status: "matched-report";
+      sourceName: string;
+      note: string;
+    };
+    referenceRange?: string;
+    laboratory?: string;
+    method?: string;
+  };
   id?: number;
   date: string;
   value: number | string;
@@ -130,7 +154,7 @@ export interface SnapshotItem {
   refMin?: number | null;
   refMax?: number | null;
   value: number | string;
-  outOfRange: boolean;
+  outOfRange?: boolean;
 }
 
 export interface ComparisonRow {

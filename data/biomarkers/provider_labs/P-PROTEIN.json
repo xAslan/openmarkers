@@ -1,0 +1,9 @@
+{
+  "id": "P-PROTEIN",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Protein"
+  },
+  "unit": "g/dL"
+}

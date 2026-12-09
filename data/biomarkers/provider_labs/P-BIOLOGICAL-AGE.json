@@ -1,0 +1,9 @@
+{
+  "id": "P-BIOLOGICAL-AGE",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Biological Age"
+  },
+  "unit": "a"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "P-ZINC",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Zinc"
+  },
+  "unit": "ug/dL"
+}

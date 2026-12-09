@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2, Plus, Check, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -30,7 +31,12 @@ import {
 } from "@/components/ui/table";
 
 import { api } from "../lib/api.ts";
-import type { Biomarker, I18n } from "../types.ts";
+import {
+  resultDraft,
+  resultValuePayload,
+  manualEntryUnit,
+} from "../lib/result-entry";
+import type { BiomarkerResult, Biomarker, I18n } from "../types.ts";
 
 interface ResultEditorProps {
   biomarker: Biomarker;
@@ -48,7 +54,16 @@ export default function ResultEditor({
   onMutate,
 }: ResultEditorProps) {
   const { t, tBio } = i18n;
-  const isQual = biomarker.type === "qualitative";
+  const { data: catalog } = useQuery({
+    queryKey: ["biomarkers-catalog"],
+    queryFn: () => api.listBiomarkers(),
+    staleTime: Infinity,
+    enabled: !biomarker.unit,
+  });
+  const entryUnit = manualEntryUnit(
+    biomarker.unit,
+    catalog?.find((marker) => marker.id === biomarker.id),
+  );
   const sorted = [...biomarker.results].sort((a, b) =>
     b.date.localeCompare(a.date),
   );
@@ -56,15 +71,21 @@ export default function ResultEditor({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editDate, setEditDate] = useState("");
   const [editValue, setEditValue] = useState("");
+  const [editUnit, setEditUnit] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [newDate, setNewDate] = useState("");
   const [newValue, setNewValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
 
-  function startEdit(id: number, date: string, value: number | string) {
-    setEditingId(id);
-    setEditDate(date);
-    setEditValue(String(value));
+  function startEdit(result: BiomarkerResult) {
+    if (result.id == null) return;
+    const draft = resultDraft(result, biomarker.unit);
+    setEditingId(result.id);
+    setEditDate(draft.date);
+    setEditValue(draft.value);
+    setEditUnit(draft.unit);
+    setError("");
   }
 
   function cancelEdit() {
@@ -77,8 +98,16 @@ export default function ResultEditor({
     if (editingId == null || !editDate || !editValue) return;
     setBusy(true);
     try {
-      const val = isQual ? editValue : Number(editValue);
-      await api.updateResult(editingId, { date: editDate, value: val });
+      setError("");
+      await api.updateResult(editingId, {
+        date: editDate,
+        ...resultValuePayload(editValue, editUnit),
+      });
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not save result",
+      );
+      return;
     } finally {
       setBusy(false);
     }
@@ -98,16 +127,19 @@ export default function ResultEditor({
   }
 
   async function handleAdd() {
-    if (!newDate || !newValue) return;
+    if (!newDate || !newValue || !entryUnit.ready) return;
     setBusy(true);
     try {
-      const val = isQual ? newValue : Number(newValue);
+      setError("");
       await api.addResult({
         profile_id: profileId,
         biomarker_id: biomarker.id,
         date: newDate,
-        value: val,
+        ...resultValuePayload(newValue, entryUnit.unit),
       });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not add result");
+      return;
     } finally {
       setBusy(false);
     }
@@ -152,11 +184,14 @@ export default function ResultEditor({
                         </TableCell>
                         <TableCell className="pr-2">
                           <Input
-                            type={isQual ? "text" : "number"}
+                            type="text"
                             step="any"
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
                           />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Original report{editUnit ? ` · ${editUnit}` : ""}
+                          </p>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
@@ -192,9 +227,7 @@ export default function ResultEditor({
                             <Button
                               size="icon-sm"
                               variant="ghost"
-                              onClick={() =>
-                                r.id != null && startEdit(r.id, r.date, r.value)
-                              }
+                              onClick={() => startEdit(r)}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -216,7 +249,27 @@ export default function ResultEditor({
             </Table>
           </div>
 
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <div className="border-t pt-3">
+            <p className="text-xs text-muted-foreground mb-2">
+              New result
+              {entryUnit.unit
+                ? ` · ${entryUnit.unit}`
+                : entryUnit.ready
+                  ? " · unitless"
+                  : ""}
+              . Thresholds such as &lt;5 are accepted.
+            </p>
+            {!entryUnit.ready && (
+              <p role="status" className="text-xs text-muted-foreground mb-2">
+                New results are unavailable until the catalog confirms the input
+                unit. Existing reported results can still be edited.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <DatePicker
                 value={newDate}
@@ -224,7 +277,7 @@ export default function ResultEditor({
                 className="flex-1 min-w-[120px]"
               />
               <Input
-                type={isQual ? "text" : "number"}
+                type="text"
                 step="any"
                 value={newValue}
                 onChange={(e) => setNewValue(e.target.value)}
@@ -234,7 +287,7 @@ export default function ResultEditor({
               <Button
                 size="sm"
                 onClick={handleAdd}
-                disabled={busy || !newDate || !newValue}
+                disabled={busy || !newDate || !newValue || !entryUnit.ready}
               >
                 <Plus className="w-4 h-4" />
                 {t("addResult")}

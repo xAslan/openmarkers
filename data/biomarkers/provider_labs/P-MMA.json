@@ -1,0 +1,9 @@
+{
+  "id": "P-MMA",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Methylmalonic acid (MMA)"
+  },
+  "unit": "nmol/L"
+}

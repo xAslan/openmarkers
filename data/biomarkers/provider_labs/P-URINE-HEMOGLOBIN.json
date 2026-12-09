@@ -1,0 +1,8 @@
+{
+  "id": "P-URINE-HEMOGLOBIN",
+  "category": "provider_labs",
+  "type": "qualitative",
+  "name": {
+    "en": "Hemoglobin, Urine"
+  }
+}

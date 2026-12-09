@@ -2,6 +2,12 @@ import type { TranslationData } from "../types";
 
 const en: TranslationData = {
   ui: {
+    classificationIncomplete: "Classification incomplete",
+    unclassified: "unclassified",
+    knownFlaggedIncomplete: "Known flagged results; classification incomplete",
+    flaggedResults: "Flagged results",
+    rangeClassificationUnavailable: "Range classification unavailable",
+
     appName: "OpenMarkers",
     subtitle: "Lab Data Tracker",
     viewAll: "View All",
@@ -327,6 +333,7 @@ const en: TranslationData = {
     openProfilesDesc: "People who share their biomarker data publicly.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Basic Biochemistry",
       description:

@@ -1,4 +1,15 @@
-import { Sex, UnitSystem } from "../../types";
+import { Sex, UnitSystem } from "../types";
+
+export interface ExtractedData {
+  user: { name: string; dateOfBirth?: string; sex?: string };
+  categories: {
+    id: string;
+    biomarkers: {
+      id: string;
+      results: { date: string; value: number | string }[];
+    }[];
+  }[];
+}
 
 export interface ProfileSummary {
   id: number;
@@ -85,7 +96,8 @@ export const api = {
     post<{ ok: boolean; profile_id: number }>("/api/import", data),
   extractLabReport: (data: { file: string; fileName: string }) =>
     post<{
-      data: Record<string, unknown>;
+      data: ExtractedData;
+      categoryMap: Record<string, string>;
       resultCount: number;
       units: Record<string, string>;
       suspicious: Record<string, boolean>;
@@ -144,6 +156,7 @@ export const api = {
       biomarker_id: string;
       category_id?: string;
       value: string | number;
+      unit?: string | null;
     }>;
   }) => post<{ inserted: number; skipped: number }>("/api/batch-results", data),
   addResult: (data: {
@@ -151,6 +164,7 @@ export const api = {
     biomarker_id: string;
     date: string;
     value: string | number;
+    unit?: string | null;
   }) =>
     post<{
       id: number;
@@ -161,7 +175,7 @@ export const api = {
     }>("/api/results", data),
   updateResult: (
     id: number,
-    data: { date?: string; value?: string | number },
+    data: { date?: string; value?: string | number; unit?: string | null },
   ) =>
     patch<{ id: number; date: string; value: string }>(
       `/api/results/${id}`,

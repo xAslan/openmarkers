@@ -1,0 +1,9 @@
+{
+  "id": "P-PROLACTIN-MASS",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "Prolactin mass concentration"
+  },
+  "unit": "ng/mL"
+}

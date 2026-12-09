@@ -2,6 +2,12 @@ import type { TranslationData } from "../types";
 
 const ru: TranslationData = {
   ui: {
+    classificationIncomplete: "Классификация неполная",
+    unclassified: "не классифицировано",
+    knownFlaggedIncomplete: "Известные отклонения; классификация неполная",
+    flaggedResults: "Результаты с отклонениями",
+    rangeClassificationUnavailable: "Классификация по диапазону недоступна",
+
     appName: "OpenMarkers",
     subtitle: "Лабораторные анализы",
     viewAll: "Показать всё",
@@ -329,6 +335,7 @@ const ru: TranslationData = {
     openProfilesDesc: "Люди, которые делятся своими данными публично.",
   },
   categories: {
+    provider_labs: { name: "Additional lab results" },
     basic_biochemistry: {
       name: "Базовая биохимия",
       description:

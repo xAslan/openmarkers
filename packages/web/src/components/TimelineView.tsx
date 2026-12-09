@@ -1,6 +1,6 @@
 import { getAllDates, getDateSnapshot } from "@openmarkers/db/src/analytics";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, TriangleAlert, CircleCheck } from "lucide-react";
+import { Calendar, TriangleAlert, CircleCheck, Info } from "lucide-react";
 import { useState, useMemo } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +14,12 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { numericRangeStatus } from "../lib/chart-status";
 import { api } from "../lib/api.ts";
 import type { Category, I18n, SnapshotItem } from "../types.ts";
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -26,7 +27,7 @@ function formatDate(dateStr: string): string {
 }
 
 function formatShort(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "2-digit",
@@ -77,7 +78,8 @@ export default function TimelineView({
     return Object.entries(map);
   }, [snapshot]);
 
-  const outCount = snapshot.filter((s) => s.outOfRange).length;
+  const outCount = snapshot.filter((s) => numericRangeStatus(s.value, s.outOfRange) === true).length;
+  const unknownCount = snapshot.filter((s) => numericRangeStatus(s.value, s.outOfRange) == null).length;
 
   return (
     <>
@@ -156,7 +158,8 @@ export default function TimelineView({
                     {outCount} {t("flagged")}
                   </Badge>
                 )}
-                {outCount === 0 && snapshot.length > 0 && (
+                {unknownCount > 0 && <Badge variant="secondary" aria-label={t("classificationIncomplete")}>{t("classificationIncomplete")}</Badge>}
+                {outCount === 0 && unknownCount === 0 && snapshot.length > 0 && (
                   <Badge variant="success">{t("allOk")}</Badge>
                 )}
               </div>
@@ -175,6 +178,7 @@ export default function TimelineView({
                   const refParts: (number | null | undefined)[] = [];
                   if (item.refMin != null) refParts.push(item.refMin);
                   if (item.refMax != null) refParts.push(item.refMax);
+                  const status = numericRangeStatus(item.value, item.outOfRange);
                   const formatted =
                     typeof item.value === "number"
                       ? Number.isInteger(item.value)
@@ -188,7 +192,9 @@ export default function TimelineView({
                       className="px-4 py-2.5 flex items-start gap-2"
                     >
                       <div className="shrink-0 mt-0.5">
-                        {item.outOfRange ? (
+                        {status == null ? (
+                          <Info aria-label={t("classificationIncomplete")} className="w-3.5 h-3.5 text-muted-foreground" />
+                        ) : status ? (
                           <TriangleAlert className="w-3.5 h-3.5 text-destructive" />
                         ) : (
                           <CircleCheck className="w-3.5 h-3.5 text-green-500 dark:text-green-400" />
@@ -201,7 +207,7 @@ export default function TimelineView({
                           </span>
                           <span
                             className={`text-sm font-mono shrink-0 ${
-                              item.outOfRange
+                              status
                                 ? "font-bold text-destructive"
                                 : "text-foreground"
                             }`}

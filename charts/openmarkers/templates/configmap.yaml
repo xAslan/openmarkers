@@ -5,6 +5,8 @@ metadata:
   labels:
     {{- include "openmarkers.labels" . | nindent 4 }}
 data:
+  AUTH_MODE: "hosted"
+  HOST: "0.0.0.0"
   PORT: {{ .Values.service.targetPort | quote }}
   AUTH_ISSUER: {{ .Values.config.authIssuer | quote }}
   AUTH_CLIENT_ID: {{ .Values.config.authClientId | quote }}

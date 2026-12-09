@@ -1,0 +1,2 @@
+# Helm templates are not ordinary YAML; keep Go template delimiters intact.
+charts/**

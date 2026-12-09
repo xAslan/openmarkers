@@ -1,0 +1,8 @@
+{
+  "id": "P-BUN-CREATININE-RATIO",
+  "category": "provider_labs",
+  "type": "quantitative",
+  "name": {
+    "en": "BUN/Creatinine Ratio"
+  }
+}
