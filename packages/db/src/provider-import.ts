@@ -81,9 +81,9 @@ export function providerRows(input: unknown): ImportRow[] {
       );
     }
     const reported = String(record.value).trim();
-    const ratioOrTiter = new RegExp(
-      `^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)\\s*[:/]`,
-    ).test(reported);
+    const ratioOrTiter = new RegExp(`^${NUMBER}\\s*[:/]\\s*${NUMBER}$`).test(
+      reported,
+    );
     if (ratioOrTiter) {
       row.value = reported;
       row.parsingWarnings!.push(

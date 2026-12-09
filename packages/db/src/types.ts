@@ -66,6 +66,7 @@ export interface BiomarkerResult {
   reportedValue?: string;
   reportedUnit?: string;
   sourceRecord?: {
+    original?: unknown;
     unit?: string;
     value?: string;
     date?: string;

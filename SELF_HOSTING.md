@@ -121,7 +121,7 @@ See ROADMAP.md for unfinished features; the roadmap is not a completion claim.
 ## Verification scope
 
 The full upstream server TypeScript project currently exhausts the compiler heap in
-MCP SDK/Zod generic comparisons. The separate client project is checked in CI; MCP
+MCP SDK/Zod generic comparisons. The separate client and database projects are strictly typechecked in CI; MCP
 privacy and discovery are covered by runtime tests. Do not treat a client typecheck
 as a successful full-server typecheck.
 

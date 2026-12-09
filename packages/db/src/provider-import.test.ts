@@ -224,3 +224,18 @@ test("UTC and timezone-free timestamps require date confirmation rather than ass
     ),
   ).toBe(true);
 });
+
+test("count units beginning with a slash remain numeric measurements", () => {
+  const original = {
+    display: "NRBC %",
+    effective: "2030-01-01",
+    value: "0 /100 WBC",
+  };
+  const p = previewImport([original], "provider");
+  expect(p.errors).toEqual([]);
+  expect(p.rows[0].biomarkerId).toBe("P-NRBC");
+  expect(p.rows[0].value).toBe("0");
+  expect(p.rows[0].unit).toBe("/100 WBC");
+  expect(p.rows[0].original).toEqual(original);
+  expect(p.warnings.some((w) => w.message.includes("no scalar"))).toBe(false);
+});
