@@ -69,3 +69,13 @@ test("imported TSH units show source verification warning without reinterpretati
     }),
   ).toMatchObject({ imported: true, tshUnitWarning: true });
 });
+
+
+test("unparsed supplied ranges stay labelled laboratory ranges in the chart header", () => {
+  expect(chartReference({ ...marker, results: [{ date: "2030-01-15", value: 6, reportedValue: "6", reportedUnit: "synthetic-unit", sourceRecord: { referenceRange: "Morning: see supplied report" } }] })).toMatchObject({
+    label: "Laboratory range", text: "Morning: see supplied report", unit: "synthetic-unit", min: undefined, max: undefined,
+  });
+});
+test("missing classification does not display a registry range as an applicable fallback", () => {
+  expect(chartReference({ ...marker, results: [{ date: "2030-01-15", value: "4.5", reportedValue: "4.5" }] })).toMatchObject({ label: "Reference range unavailable", min: undefined, max: undefined, text: "" });
+});

@@ -1,6 +1,7 @@
 import {
   TriangleAlert,
   CircleCheck,
+  Info,
   Clock,
   ChevronDown,
   Link2,
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { classificationSummary, numericRangeStatus } from "../lib/chart-status";
 import { usesLocalAuth } from "../lib/auth-client";
 import type {
   Category,
@@ -103,14 +105,6 @@ function LazyCategory({
       )}
     </div>
   );
-}
-
-function countOutOfRange(category: Category): number {
-  let count = 0;
-  for (const b of category.biomarkers) {
-    if (b.latestOutOfRange) count++;
-  }
-  return count;
 }
 
 interface RemindersSectionProps {
@@ -295,7 +289,8 @@ export default function Dashboard({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
         {categories.map((cat) => {
           const total = cat.biomarkers.length;
-          const outCount = countOutOfRange(cat);
+          const summary = classificationSummary(cat.biomarkers);
+          const outCount = summary.flaggedCount;
           const border =
             outCount > 0
               ? "border-destructive/40 hover:border-destructive/60"
@@ -312,6 +307,8 @@ export default function Dashboard({
                 <div className="shrink-0 mt-0.5">
                   {outCount > 0 ? (
                     <TriangleAlert className="w-4 h-4 text-destructive" />
+                  ) : !summary.complete ? (
+                    <Info className="w-4 h-4 text-muted-foreground" />
                   ) : (
                     <CircleCheck className="w-4 h-4 text-green-500 dark:text-green-400" />
                   )}
@@ -326,6 +323,8 @@ export default function Dashboard({
                         <Badge variant="destructive">
                           {outCount} {t("flagged")}
                         </Badge>
+                      ) : !summary.complete ? (
+                        <Badge variant="secondary" title="Classification incomplete">—</Badge>
                       ) : (
                         <Badge variant="success">{t("allOk")}</Badge>
                       )}
@@ -334,6 +333,7 @@ export default function Dashboard({
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {total} {total !== 1 ? t("biomarkers") : t("biomarker")}
                   </p>
+                  {!summary.complete && <p className="text-xs text-muted-foreground mt-1">Classification incomplete · {summary.unknownCount} unclassified</p>}
                 </div>
               </div>
             </div>
@@ -355,7 +355,8 @@ export default function Dashboard({
               const bios = group.matched
                 .map((id) => bioLookup[id])
                 .filter(Boolean);
-              const outCount = bios.filter((b) => b.latestOutOfRange).length;
+              const summary = classificationSummary(bios);
+              const outCount = summary.flaggedCount;
 
               return (
                 <Card key={group.id} className="p-4">
@@ -367,18 +368,18 @@ export default function Dashboard({
                       <Badge variant="destructive">
                         {outCount} {t("flagged")}
                       </Badge>
+                    ) : !summary.complete ? (
+                      <Badge variant="secondary" title="Classification incomplete">—</Badge>
                     ) : (
                       <Badge variant="success">{t("allOk")}</Badge>
                     )}
                   </div>
+                  {!summary.complete && <p className="text-xs text-muted-foreground mb-2">Classification incomplete · {summary.unknownCount} unclassified</p>}
                   <div className="space-y-1.5">
                     {bios.map((bio) => {
                       const latest = bio.results[bio.results.length - 1];
                       const val = latest?.value;
-                      const out =
-                        typeof val === "number" &&
-                        ((bio.refMin != null && val < bio.refMin) ||
-                          (bio.refMax != null && val > bio.refMax));
+                      const out = numericRangeStatus(val, latest?.outOfRange);
                       const formatted =
                         typeof val === "number"
                           ? Number.isInteger(val)

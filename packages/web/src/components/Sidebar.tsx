@@ -41,24 +41,9 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 
+import { classificationSummary } from "../lib/chart-status";
 import type { Category, I18n, Lang, UserData, Route } from "../types.ts";
 import ThemeLangControls from "./ThemeLangControls";
-
-function countOutOfRange(category: Category): number {
-  let count = 0;
-  for (const b of category.biomarkers) {
-    if (b.results.length === 0) continue;
-    const latest = b.results[b.results.length - 1];
-    if (typeof latest.value === "number") {
-      if (
-        (b.refMin != null && latest.value < b.refMin) ||
-        (b.refMax != null && latest.value > b.refMax)
-      )
-        count++;
-    }
-  }
-  return count;
-}
 
 function getInitials(name: string): string {
   return name
@@ -231,7 +216,8 @@ export default function Sidebar({
                   <CollapsibleContent>
                     <SidebarMenuSub className="mx-0 border-l-0 px-0">
                       {categories.map((cat) => {
-                        const outCount = countOutOfRange(cat);
+                        const summary = classificationSummary(cat.biomarkers);
+                        const outCount = summary.flaggedCount;
                         const isActive =
                           activeRoute.view === "category" &&
                           activeRoute.id === cat.id;
@@ -249,10 +235,13 @@ export default function Sidebar({
                               {outCount > 0 ? (
                                 <Badge
                                   variant="destructive"
+                                  title={!summary.complete ? "Known flagged results; classification incomplete" : "Flagged results"}
                                   className="shrink-0 ml-auto"
                                 >
-                                  {outCount}
+                                  {outCount}{!summary.complete ? " · —" : ""}
                                 </Badge>
+                              ) : !summary.complete ? (
+                                <Badge variant="secondary" title="Classification incomplete" className="shrink-0 ml-auto">—</Badge>
                               ) : (
                                 <Badge
                                   variant="success"

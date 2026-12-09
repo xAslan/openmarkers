@@ -8,8 +8,10 @@ export function referenceForResult(
     result?.refMin != null ||
     result?.refMax != null ||
     !!result?.sourceRecord?.referenceRange;
-  const min = lab ? result?.refMin : marker.refMin;
-  const max = lab ? result?.refMax : marker.refMax;
+  // An unavailable backend classification must not acquire a normal-looking registry band.
+  const registryAvailable = !result || result.outOfRange != null;
+  const min = lab ? result?.refMin : registryAvailable ? marker.refMin : undefined;
+  const max = lab ? result?.refMax : registryAvailable ? marker.refMax : undefined;
   const numericText = [
     min != null ? `Min ${min}` : "",
     max != null ? `Max ${max}` : "",
@@ -21,7 +23,7 @@ export function referenceForResult(
     lab,
     min,
     max,
-    label: lab ? "Laboratory range" : "Registry reference (fallback)",
+    label: lab ? "Laboratory range" : registryAvailable ? "Registry reference (fallback)" : "Reference range unavailable",
     text: reported || numericText,
     unit: reported ? (result?.reportedUnit ?? marker.unit) : marker.unit,
   };
